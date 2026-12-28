@@ -36,9 +36,18 @@ export interface GraphData {
   edges: EvidenceGraphEdge[];
 }
 
+// The sample pattern that covers each clause. FE-102 is left out on purpose: it covers width, height
+// and sill, but lp-001 is only about width and lp-003 only about sill height.
+const PATTERN_ID_BY_CLAUSE: Record<string, string> = {
+  "FE-104": "lp-006",
+  "FE-109": "lp-004",
+  "SB-203": "lp-002",
+  "SB-204": "lp-005",
+};
+
 /**
  * Builds the complete Evidence Chain for a single compliance finding:
- * Finding -> Blueprint Element -> Regulation Clause -> Historical Pattern (if applicable)
+ * Finding -> Blueprint Element -> Regulation Clause -> Sample Pattern (if applicable)
  */
 export function buildEvidenceGraph(
   finding: ComplianceFinding,
@@ -52,7 +61,7 @@ export function buildEvidenceGraph(
     id: finding.id,
     type: "finding",
     label: finding.issue.length > 50 ? `${finding.issue.slice(0, 48)}…` : finding.issue,
-    subtitle: `ID: ${finding.id} • Confidence: ${(finding.confidence * 100).toFixed(0)}%`,
+    subtitle: `ID: ${finding.id}`,
     badge: finding.severity.toUpperCase(),
     severity: finding.resolved ? "resolved" : finding.severity,
   });
@@ -100,34 +109,32 @@ export function buildEvidenceGraph(
     relation: "violates / cites",
   });
 
-  // 4. Historical Pattern Node (if source is learned_pattern or related clause)
-  const pattern = LEARNED_PATTERNS.find(
-    (p) =>
-      p.codeReference.includes(finding.clauseId) ||
-      (finding.source === "learned_pattern" &&
-        (finding.id.includes("lp") || finding.clauseId === "SB-203" || finding.clauseId === "FE-109"))
-  );
+  // 4. Sample Pattern Node (only if source is learned_pattern and a pattern covers this clause)
+  const pattern =
+    finding.source === "learned_pattern"
+      ? LEARNED_PATTERNS.find((p) => p.id === PATTERN_ID_BY_CLAUSE[finding.clauseId])
+      : undefined;
 
   if (pattern) {
     nodes.push({
       id: `pattern-${pattern.id}`,
       type: "historicalPattern",
       label: pattern.title,
-      subtitle: `Observed in ${pattern.evidenceCount} historical permit applications (${(pattern.confidenceLevel * 100).toFixed(0)}% confidence)`,
-      badge: "JURISDICTION PATTERN",
+      subtitle: `Sample pattern linked to ${pattern.evidenceCount} sample correction letter${pattern.evidenceCount === 1 ? "" : "s"}`,
+      badge: "SAMPLE PATTERN",
       severity: "neutral",
     });
 
     edges.push({
       from: `clause-${clauseId}`,
       to: `pattern-${pattern.id}`,
-      relation: "enforced via pattern",
+      relation: "related sample pattern",
     });
   }
 
   return {
     title: `Evidence Graph — Finding ${finding.id}`,
-    description: `Formal evidence verification chain connecting spatial fixture coordinates to municipal code citations and historical precedents.`,
+    description: `Links this finding to its blueprint element, sample clause and any related sample pattern.`,
     nodes,
     edges,
   };
@@ -179,8 +186,8 @@ export function buildChangeImpactGraph(
     nodes.push({
       id: nodeKey,
       type: "finding",
-      label: `Finding ${resId} (Egress Deficit)`,
-      subtitle: "Requirement satisfied by simulated geometry shift",
+      label: `Finding ${resId}`,
+      subtitle: "No longer flagged by the simulation's fixed rules",
       badge: "RESOLVED",
       severity: "resolved",
     });
@@ -217,7 +224,7 @@ export function buildChangeImpactGraph(
       type: "regulationClause",
       label: `Clause ${newFinding.clauseId}`,
       subtitle: newFinding.clauseCitation,
-      badge: "ZONING REGULATION",
+      badge: "REGULATION CLAUSE",
       severity: "neutral",
     });
 
@@ -230,7 +237,7 @@ export function buildChangeImpactGraph(
 
   return {
     title: `Change Impact Graph — ${change.elementId} Modification`,
-    description: `Downstream causal analysis: shows how shifting geometry resolves previous deficiencies while propagating constraints to lot setbacks.`,
+    description: `Shows which saved sample findings the simulated change resolves and which new findings it adds.`,
     nodes,
     edges,
   };

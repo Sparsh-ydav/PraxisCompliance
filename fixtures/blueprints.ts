@@ -55,11 +55,11 @@ export interface Blueprint {
   };
 }
 
-// Blueprint 1: CLEAN — passes all checks
+// Blueprint 1: CLEAN — measurements chosen to meet the sample clauses in fixtures/regulations.ts
 export const BLUEPRINT_CLEAN: Blueprint = {
   id: "bp-clean",
   label: "Blueprint A — Bedroom Addition (Clean)",
-  description: "Single-story rear addition adding one bedroom and a hallway bathroom. All dimensions comfortably within code.",
+  description: "Single-story rear addition adding one bedroom and a hallway bathroom.",
   projectType: "addition",
   zoneDistrict: "R-1",
   lotSizeSqft: 7200,
@@ -67,12 +67,12 @@ export const BLUEPRINT_CLEAN: Blueprint = {
   additionFootprintSqft: 320,
   setbacks: {
     front: 28,
-    rearLeft: 8.5,
-    rearRight: 9.0,
-    side: 7,
+    rearLeft: 28, // SB-204: 25 ft minimum; lp-005 notes anything within 1 ft of it
+    rearRight: 28,
+    side: 8, // SB-203: 6 ft minimum per side, 15 ft for both sides together
   },
   structureHeightFt: 18,
-  primaryExitDoorWidthInches: 36,
+  primaryExitDoorWidthInches: 42, // FE-104: 1000 mm (39.4 in) minimum
   hallwayWidthInches: 42,
   rooms: [
     {
@@ -88,9 +88,9 @@ export const BLUEPRINT_CLEAN: Blueprint = {
           room: "Addition Bedroom",
           wall: "north",
           type: "window",
-          clearWidthInches: 24,
-          clearHeightInches: 26,
-          sillHeightFromFloorInches: 36,
+          clearWidthInches: 48, // 48 × 54 in = 18 sq ft; FE-103 needs 10% of the 168 sq ft floor
+          clearHeightInches: 54,
+          sillHeightFromFloorInches: 30,
           operableFromInside: true,
         },
       ],
@@ -105,7 +105,7 @@ export const BLUEPRINT_CLEAN: Blueprint = {
       egressOpenings: [],
     },
   ],
-  notes: "Standard rear addition, no issues expected. Smoke alarms to be installed per FE-109.",
+  notes: "Standard rear addition. The side setback is 8 ft on both sides (16 ft in total). The primary exit door is 42 inches net clear width and 80 inches high. An electrical layout plan (Sheet E-1) is included, showing interconnected smoke and heat detectors in the new bedroom and the hallway.",
   spatialMetadata: {
     viewBox: { width: 320, height: 260 },
     elements: [
@@ -199,7 +199,7 @@ export const BLUEPRINT_ADVISORY: Blueprint = {
       egressOpenings: [],
     },
   ],
-  notes: "Side setback is 5 ft 8 in. Historical pattern shows reviewers routinely grant administrative waivers for encroachments under 6 inches. Applicant should be advised to request waiver at time of filing.",
+  notes: "Side setback is 5 ft 8 in. Sample pattern lp-002 says reviewers usually grant administrative waivers for encroachments under 6 inches. Applicant should be advised to request waiver at time of filing.",
   spatialMetadata: {
     viewBox: { width: 320, height: 260 },
     elements: [

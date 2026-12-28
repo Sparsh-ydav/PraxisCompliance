@@ -63,7 +63,7 @@ export const QUEUED_APPLICATIONS: QueuedApplication[] = [
     submittedDate: "2026-09-10",
     blueprintId: "bp-blocking",
     blockingCount: 3,
-    advisoryCount: 1,
+    advisoryCount: 0,
     severity: "high",
     status: "pending",
     findings: FALLBACK_BLOCKING.findings.slice(0, 3), // First 3 blocking issues

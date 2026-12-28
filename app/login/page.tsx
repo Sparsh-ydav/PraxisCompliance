@@ -48,10 +48,10 @@ function LoginForm() {
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-extrabold text-municipal-blue dark:text-slate-100 tracking-tight">
-              Sign In
+              Demo Sign-In
             </h1>
             <p className="text-xs text-muted dark:text-slate-400 mt-2">
-              Access the municipal pre-submission audit console &amp; reviewer queue
+              This is a demo. Any email and password works, so please don&apos;t use a real password.
             </p>
           </div>
 
@@ -91,14 +91,14 @@ function LoginForm() {
 
             <div className="mb-4">
               <label htmlFor="email" className="block text-xs font-semibold text-foreground dark:text-slate-300 mb-2">
-                Official Email
+                Email
               </label>
               <input
                 type="email"
                 id="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@municipality.gov"
+                placeholder="name@example.com"
                 className="w-full p-3 bg-background dark:bg-slate-950 border border-card-border dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-signature-ink"
                 required
               />
@@ -126,10 +126,6 @@ function LoginForm() {
             >
               Sign In to Platform
             </button>
-
-            <p className="text-[11px] text-muted dark:text-slate-500 mt-4 text-center">
-              Protected by GovCloud Multi-Factor Authentication
-            </p>
           </form>
 
           <div className="mt-8 text-center space-y-3">
@@ -140,16 +136,16 @@ function LoginForm() {
               &rarr; Launch Interactive Demo Mode without signing in
             </button>
             <div className="flex items-center justify-center gap-4 text-xs text-muted dark:text-slate-500">
-              <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
+              <Link href="/privacy" className="hover:underline">Privacy</Link>
               <span>&bull;</span>
-              <Link href="/copyright" className="hover:underline">Copyright &amp; Terms</Link>
+              <Link href="/copyright" className="hover:underline">Copyright &amp; Sources</Link>
             </div>
           </div>
         </div>
       </div>
 
       <div className="p-6 text-center text-xs text-muted dark:text-slate-500 border-t border-card-border">
-        <p>PraxisCompliance &bull; Enterprise Municipal Plan Review &amp; Pre-Submission Platform</p>
+        <p>PraxisCompliance &bull; Student prototype. Sample data only.</p>
       </div>
     </div>
   );

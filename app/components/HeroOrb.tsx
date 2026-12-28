@@ -10,8 +10,7 @@ interface RegulationCode {
   meaning: string;
   category: "Egress" | "Zoning" | "Fire Safety" | "Structure";
   severity: "Blocking" | "Advisory" | "Mandatory";
-  enforcement: string;
-  confidence: string;
+  enforcement?: string;
 }
 
 const REGULATION_CODES: RegulationCode[] = [
@@ -22,8 +21,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Every sleeping room & habitable basement requires min. 500 mm (20″) clear width, 600 mm (24″) height, and sill ≤ 1100 mm (44″) above floor.",
     category: "Egress",
     severity: "Blocking",
-    enforcement: "Strictly enforced: municipal reviewers flag non-compliant bedroom openings.",
-    confidence: "95% confidence",
   },
   {
     id: "fe-105",
@@ -32,8 +29,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Residential corridors and exit access passageways must maintain min. 1000 mm (1.0 m / 3.3 ft) clear unobstructed width.",
     category: "Egress",
     severity: "Blocking",
-    enforcement: "Mandatory check on residential floor plans and additions.",
-    confidence: "94% confidence",
   },
   {
     id: "sb-203",
@@ -42,8 +37,7 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Minimum 1.8 m (6.0 ft) clear side open space on each side to ensure natural light, ventilation, and fire access.",
     category: "Zoning",
     severity: "Advisory",
-    enforcement: "Admin waiver granted if < 150 mm (6″) encroachment with registered survey.",
-    confidence: "92% confidence",
+    enforcement: "Sample waiver limit: up to 150 mm (6″) with a certified plot survey.",
   },
   {
     id: "sb-204",
@@ -52,18 +46,14 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Primary additions must maintain at least 7.5 m (25 ft) clear setback from the rear property boundary line.",
     category: "Zoning",
     severity: "Blocking",
-    enforcement: "Automated pre-check flags open space clash before municipal scrutiny.",
-    confidence: "90% confidence",
   },
   {
     id: "fe-109",
     section: "NBC 2016 Part 4, Clause 4.17",
     title: "Smoke & Heat Detection System",
-    meaning: "Interconnected automatic smoke/heat detection schedule under Table 7 required in all habitable rooms.",
+    meaning: "Interconnected automatic smoke/heat detection under Table 7 required when a new sleeping room is created.",
     category: "Fire Safety",
     severity: "Mandatory",
-    enforcement: "Mandatory municipal sign-off required prior to building completion certificate.",
-    confidence: "99% confidence",
   },
   {
     id: "fe-104",
@@ -72,8 +62,7 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Primary exit doorway must provide min. 1000 mm (1.0 m) clear width and 2000 mm (2.0 m) clear height.",
     category: "Egress",
     severity: "Blocking",
-    enforcement: "Reviewers flag undersized 750 mm doorways in residential plans.",
-    confidence: "93% confidence",
+    enforcement: "Sample reviewer pattern: a 750 mm clear door is flagged.",
   },
   {
     id: "fe-106",
@@ -82,8 +71,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Residential interior stairs require min. 1000 mm clear width, min. 250 mm tread, and max. 190 mm riser per Table 6.",
     category: "Structure",
     severity: "Blocking",
-    enforcement: "Strictly scrutinized during multi-story and basement permit reviews.",
-    confidence: "88% confidence",
   },
   {
     id: "fe-107",
@@ -92,8 +79,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Below-grade escape openings require window wells with min. 900 mm (36″) horizontal projection from wall face.",
     category: "Egress",
     severity: "Blocking",
-    enforcement: "Always inspected during on-site basement egress verification.",
-    confidence: "91% confidence",
   },
   {
     id: "sb-202",
@@ -102,8 +87,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "No addition shall be constructed closer than 7.5 m (25 ft) from front property line measured from primary structure face.",
     category: "Zoning",
     severity: "Blocking",
-    enforcement: "Zero informal tolerance; requires formal Planning Authority variance.",
-    confidence: "96% confidence",
   },
   {
     id: "sb-206",
@@ -112,8 +95,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Detached garages and outhouses require min. 1.5 m (5.0 ft) setback from side and rear property lines.",
     category: "Zoning",
     severity: "Advisory",
-    enforcement: "Structures exceeding 25 sq m must follow primary structure open space bylaws.",
-    confidence: "87% confidence",
   },
   {
     id: "sb-209",
@@ -122,8 +103,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Total ground coverage for residential plots shall not exceed 40% of total lot area per Table 1.",
     category: "Zoning",
     severity: "Advisory",
-    enforcement: "Additions exceeding 40% require Town Planning sanction approval.",
-    confidence: "89% confidence",
   },
   {
     id: "fe-108",
@@ -132,8 +111,6 @@ const REGULATION_CODES: RegulationCode[] = [
     meaning: "Escape openings and grilles must be operable from inside without keys, tools, or special knowledge.",
     category: "Fire Safety",
     severity: "Mandatory",
-    enforcement: "Window security grilles strictly inspected for keyless single-motion release.",
-    confidence: "97% confidence",
   },
 ];
 
@@ -525,7 +502,7 @@ export default function HeroOrb() {
           }}
         >
           <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xl backdrop-blur-md space-y-2 animate-in fade-in zoom-in-95 duration-200">
-            {/* Header: Section Code, Category & Confidence */}
+            {/* Header: Section Code, Category & Severity */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded text-[11px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200/60">
@@ -558,14 +535,16 @@ export default function HeroOrb() {
               {activePoint.meaning}
             </p>
 
-            {/* Municipal Enforcement Pattern Hint */}
+            {/* Sample Data Label & Optional Note */}
             <div className="pt-1.5 border-t border-slate-100 flex items-start justify-between gap-2 text-[11px] text-slate-500">
-              <div className="flex items-start gap-1.5">
-                <span className="text-blue-500 font-bold shrink-0">ℹ</span>
-                <span className="italic leading-tight">{activePoint.enforcement}</span>
-              </div>
+              {activePoint.enforcement && (
+                <div className="flex items-start gap-1.5">
+                  <span className="text-blue-500 font-bold shrink-0">ℹ</span>
+                  <span className="italic leading-tight">{activePoint.enforcement}</span>
+                </div>
+              )}
               <span className="text-[10px] font-mono text-emerald-600 font-semibold shrink-0 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60">
-                {activePoint.confidence}
+                Sample clause
               </span>
             </div>
           </div>

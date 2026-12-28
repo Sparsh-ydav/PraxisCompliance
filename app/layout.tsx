@@ -19,7 +19,7 @@ const monoFont = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "PraxisCompliance — Smart Permit Compliance",
   description:
-    "AI-powered building permit compliance checker that learns from historical municipal review patterns.",
+    "Student prototype that checks sample blueprints against sample NBC 2016 clauses, using sample data only.",
 };
 
 export default function RootLayout({

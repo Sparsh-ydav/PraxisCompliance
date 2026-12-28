@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = "gemini-2.0-flash";
+const GEMINI_MODEL = "gemini-3.6-flash";
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 interface LLMCallOptions<T> {
@@ -47,7 +47,7 @@ export async function callLLM<T>(options: LLMCallOptions<T>): Promise<{ result: 
 }
 
 async function callGemini(prompt: string): Promise<string> {
-  const url = `${GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+  const url = `${GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent`;
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
@@ -58,7 +58,8 @@ async function callGemini(prompt: string): Promise<string> {
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    // The key goes in a header, not the URL, so it can't end up in logged addresses.
+    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY ?? "" },
     body: JSON.stringify(body),
   });
 

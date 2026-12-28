@@ -1,5 +1,6 @@
-// In-memory session-level Audit Trail store and event logger.
-// Fulfills Phase 6 (item 24 Audit Trail): append-only chronological log of all key actions.
+// In-memory session activity log.
+// Phase 6 (item 24 Audit Trail): a plain array of actions from this session, newest first.
+// Nothing is saved, and entries can be changed or cleared.
 
 export type AuditActor = "Applicant" | "Reviewer" | "System Pipeline";
 
@@ -25,25 +26,8 @@ export interface AuditEntry {
   metadata?: Record<string, unknown>;
 }
 
-// In-memory store (persists during the session)
-const AUDIT_LOG_STORE: AuditEntry[] = [
-  {
-    id: "audit-init-01",
-    timestamp: new Date(Date.now() - 3600000).toISOString(),
-    actionType: "compliance_check_run",
-    actor: "System Pipeline",
-    targetId: "NBC-2016",
-    summary: "Loaded 19 National Building Code of India (NBC 2016) clauses and 6 historical reviewer patterns for Municipal Town Planning Authority.",
-  },
-  {
-    id: "audit-init-02",
-    timestamp: new Date(Date.now() - 1800000).toISOString(),
-    actionType: "compliance_check_run",
-    actor: "System Pipeline",
-    targetId: "bp-blocking",
-    summary: "Initial compliance check executed on Blueprint B: 4 NBC 2016 findings identified (3 blocking, 1 advisory).",
-  },
-];
+// In-memory store (starts empty, cleared when the page is refreshed)
+const AUDIT_LOG_STORE: AuditEntry[] = [];
 
 export function logAuditEvent(
   actionType: AuditActionType,

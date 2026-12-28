@@ -68,7 +68,7 @@ function buildCompliancePrompt(
     )
     .join("\n\n");
 
-  return `You are a building permit compliance checker operating under the National Building Code of India (NBC 2016). Analyze the submitted blueprint against the regulation clauses and historical reviewer patterns below. Return ONLY valid JSON matching the schema exactly.
+  return `You are a building permit compliance checker for a student prototype. Analyze the sample blueprint against the sample NBC 2016 clauses and sample reviewer patterns below. Return ONLY valid JSON matching the schema exactly.
 
 ## Blueprint Data
 ${JSON.stringify(blueprint, null, 2)}
@@ -76,16 +76,16 @@ ${JSON.stringify(blueprint, null, 2)}
 ## Relevant Regulation Clauses (${clauses.length} clauses)
 ${clauseText}
 
-## Learned Reviewer Patterns (${patterns.length} patterns)
+## Sample Reviewer Patterns (${patterns.length} patterns)
 ${patternText}
 
 ## Instructions
 1. Check every regulation clause against the blueprint data.
-2. Also apply the learned reviewer patterns — if a pattern indicates reviewers flag something, include it as a finding with source "learned_pattern".
+2. Also apply the sample reviewer patterns — if a pattern indicates reviewers flag something, include it as a finding with source "learned_pattern".
 3. For each finding, assign severity: "blocking" (must fix before permit) or "advisory" (should address, may be waived).
-4. For each finding, cite the specific parsed blueprint element in "evidence" (e.g. "Window W2, basement bedroom (south wall) — parsed net clear opening: 16\" × 22\"").
-5. Always include the governance note: "X issues detected in automated check against N clauses — human reviewer sign-off required before permit issuance."
-6. If no issues are found, return an empty findings array and note: "No issues detected in automated check against N clauses — human reviewer sign-off required before permit issuance."
+4. For each finding, cite the specific blueprint element in "evidence" (e.g. "Window W2, basement bedroom (south wall) — net clear opening: 16\" × 22\"").
+5. Always include the governance note: "X issues found by the AI against N sample clauses. Not a permit decision."
+6. If no issues are found, return an empty findings array and note: "No issues found by the AI against N sample clauses. Not a permit decision."
 
 ## Required JSON Schema
 {
@@ -98,14 +98,14 @@ ${patternText}
       "detail": "<detailed explanation including specific dimensions/values>",
       "clauseId": "<regulation clause ID like FE-102>",
       "clauseCitation": "<section and title>",
-      "evidence": "<specific parsed blueprint element, e.g. Window W2, basement bedroom (south wall) — parsed: 16\" x 22\">",
+      "evidence": "<specific blueprint element, e.g. Window W2, basement bedroom (south wall) — 16\" x 22\">",
       "severity": "blocking" | "advisory",
       "source": "written_code" | "learned_pattern",
       "confidence": <0.0 to 1.0>
     }
   ],
   "governanceNote": "<required governance framing>",
-  "agentReasoning": "<brief explanation of what was checked and what was found>"
+  "agentReasoning": "<brief explanation of what was checked and what was found; describe the clauses and patterns as sample ones, never as historical or official>"
 }
 
 Return only the JSON object, no markdown, no explanation.`;

@@ -29,13 +29,6 @@ export default function FindingCard({
 
   const remediations = getRemediationOptions(finding.id, finding.clauseId);
 
-  // Provide a reliable fallback if evidence isn't explicitly populated
-  const evidenceText =
-    finding.evidence ||
-    (finding.clauseId.startsWith("FE")
-      ? "Window W2, basement bedroom (south wall) — parsed opening dimensions"
-      : "Wall E1, property line setback — parsed boundary dimensions");
-
   // Determine card styling based on state
   let cardStyle = isBlocking
     ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-500 dark:border-rose-600"
@@ -103,7 +96,7 @@ export default function FindingCard({
                 : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
             }`}
           >
-            {isLearned ? "Learned Pattern" : "Written Code"}
+            {isLearned ? "Sample Pattern" : "Sample Clause"}
           </span>
           <span
             className={`px-2 py-0.5 text-xs rounded-full font-bold uppercase tracking-wider ${
@@ -126,7 +119,7 @@ export default function FindingCard({
         {!hasVisualEvidence || !finding.elementId ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
             <span>ℹ️</span>
-            <span>No visual evidence for this finding (administrative / documentation requirement)</span>
+            <span>Not linked to an element on the drawing</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 text-[11.5px] text-blue-600 dark:text-blue-400 font-medium hover:underline">
@@ -145,16 +138,17 @@ export default function FindingCard({
           </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-baseline gap-1">
-          <span className="font-semibold text-blue-900 dark:text-blue-300 min-w-[70px]">Evidence:</span>
-          <span className="text-blue-950 dark:text-blue-200 font-medium bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900 inline-block font-mono text-[11.5px]">
-            {evidenceText}
-          </span>
-        </div>
+        {finding.evidence && (
+          <div className="flex flex-col sm:flex-row sm:items-baseline gap-1">
+            <span className="font-semibold text-blue-900 dark:text-blue-300 min-w-[70px]">Evidence:</span>
+            <span className="text-blue-950 dark:text-blue-200 font-medium bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900 inline-block font-mono text-[11.5px]">
+              {finding.evidence}
+            </span>
+          </div>
+        )}
 
         <div className="flex justify-between items-center text-[11px] text-slate-400 dark:text-slate-500 pt-1 font-mono">
           <span>Clause ID: {finding.clauseId}</span>
-          <span>Confidence: {(finding.confidence * 100).toFixed(0)}%</span>
         </div>
       </div>
 
@@ -199,7 +193,7 @@ export default function FindingCard({
               <span>🛠️</span>
               <span>Remediation Alternatives & Impact Tradeoffs</span>
             </div>
-            <span className="text-[10.5px] text-slate-400 italic">2+ viable architectural paths</span>
+            <span className="text-[10.5px] text-slate-400 italic">Hand-written samples. Example figures, not quotes.</span>
           </div>
 
           <div className="grid grid-cols-1 gap-2.5">
@@ -218,9 +212,11 @@ export default function FindingCard({
                         {option.costEstimate}
                       </span>
                     )}
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                      {option.approvalLikelihood}
-                    </span>
+                    {option.approvalLikelihood && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        {option.approvalLikelihood}
+                      </span>
+                    )}
                   </div>
                 </div>
 

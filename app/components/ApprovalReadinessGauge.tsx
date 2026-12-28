@@ -53,8 +53,7 @@ export default function ApprovalReadinessGauge({
           </div>
 
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-xl leading-relaxed">
-            Indicates how prepared this submission is for review — not an approval decision. Final
-            determination is made by a municipal plan reviewer.
+            A demo score based on the number of findings. It is not an approval decision.
           </p>
         </div>
 

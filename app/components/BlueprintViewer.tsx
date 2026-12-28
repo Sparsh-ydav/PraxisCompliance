@@ -358,7 +358,7 @@ export default function BlueprintViewer({
           </span>
         )}
 
-        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">Scale: 1/4″ = 1′-0″</span>
+        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">Not to scale</span>
       </div>
     </div>
   );

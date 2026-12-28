@@ -119,7 +119,7 @@ function evaluateEgress(opening: EgressOpening, room: { id: string; name: string
       detail: `The emergency escape opening for ${room.name} has a net clear width of ${mm} mm (${opening.clearWidthInches} inches). NBC 2016 Part 4, Clause 4.10 & Part 8 Sec 1, Clause 9.11.2 requires a minimum clear width of 500 mm (20 inches).`,
       clauseId: "FE-102",
       clauseCitation: "NBC 2016 Part 4, Clause 4.10 & Part 8 Sec 1, Clause 9.11.2 — Minimum clear opening width: 500 mm (20 inches)",
-      evidence: `Window ${eid}, ${room.name} ${wallLabel} — parsed net clear opening: ${mm} mm × ${Math.round(opening.clearHeightInches * 25.4)} mm (${opening.clearWidthInches}" × ${opening.clearHeightInches}")`,
+      evidence: `Window ${eid}, ${room.name} ${wallLabel} — net clear opening: ${mm} mm × ${Math.round(opening.clearHeightInches * 25.4)} mm (${opening.clearWidthInches}" × ${opening.clearHeightInches}")`,
       elementId: eid, severity: "blocking", source: "written_code", confidence: 0.99,
     });
   }
@@ -131,7 +131,7 @@ function evaluateEgress(opening: EgressOpening, room: { id: string; name: string
       detail: `The emergency escape opening for ${room.name} has a net clear height of ${mm} mm (${opening.clearHeightInches} inches). NBC 2016 Part 4, Clause 4.10 & Part 8 Sec 1, Clause 9.11.2 requires a minimum clear height of 600 mm (24 inches).`,
       clauseId: "FE-102",
       clauseCitation: "NBC 2016 Part 4, Clause 4.10 & Part 8 Sec 1, Clause 9.11.2 — Minimum clear opening height: 600 mm (24 inches)",
-      evidence: `Window ${eid}, ${room.name} ${wallLabel} — parsed net clear opening: ${Math.round(opening.clearWidthInches * 25.4)} mm × ${mm} mm (${opening.clearWidthInches}" × ${opening.clearHeightInches}")`,
+      evidence: `Window ${eid}, ${room.name} ${wallLabel} — net clear opening: ${Math.round(opening.clearWidthInches * 25.4)} mm × ${mm} mm (${opening.clearWidthInches}" × ${opening.clearHeightInches}")`,
       elementId: eid, severity: "blocking", source: "written_code", confidence: 0.99,
     });
   }
@@ -143,7 +143,7 @@ function evaluateEgress(opening: EgressOpening, room: { id: string; name: string
       detail: `The sill height above finished floor is ${mm} mm (${opening.sillHeightFromFloorInches} inches). NBC 2016 Part 4, Clause 4.10.1 sets a maximum sill height of 1100 mm (44 inches / 1.1 m).`,
       clauseId: "FE-102",
       clauseCitation: "NBC 2016 Part 4, Clause 4.10.1 — Maximum sill height: 1100 mm (44 inches / 1.1 m) above finished floor",
-      evidence: `Window ${eid}, ${room.name} ${wallLabel} — parsed sill height: ${mm} mm (${opening.sillHeightFromFloorInches}") above finished floor`,
+      evidence: `Window ${eid}, ${room.name} ${wallLabel} — sill height: ${mm} mm (${opening.sillHeightFromFloorInches}") above finished floor`,
       elementId: eid, severity: "blocking", source: "written_code", confidence: 0.98,
     });
   }
@@ -156,7 +156,7 @@ function evaluateEgress(opening: EgressOpening, room: { id: string; name: string
       detail: `The net clear opening area for ${room.name} is ${areaSqM.toFixed(2)} m² (${area.toFixed(1)} sq ft). NBC 2016 Part 4, Clause 4.10 requires minimum ${minAreaSqM} m² (${minArea} sq ft).`,
       clauseId: isBasement ? "FE-102" : "FE-103",
       clauseCitation: `NBC 2016 Part 4, Clause 4.10 — Minimum net clear opening area: ${minAreaSqM} m² (${minArea} sq ft)`,
-      evidence: `Window ${eid}, ${room.name} ${wallLabel} — parsed area: ${areaSqM.toFixed(2)} m² (${area.toFixed(1)} sq ft)`,
+      evidence: `Window ${eid}, ${room.name} ${wallLabel} — area: ${areaSqM.toFixed(2)} m² (${area.toFixed(1)} sq ft)`,
       elementId: eid, severity: "blocking", source: "written_code", confidence: 0.97,
     });
   }
@@ -218,6 +218,10 @@ function evaluateBlueprint(blueprint: Blueprint): ComplianceFinding[] {
   return findings;
 }
 
+// Every clause that evaluateEgress and evaluateSetbacks can emit. Findings on other clauses
+// (e.g. FE-109 smoke alarms) are never re-evaluated, so a change must not mark them resolved.
+const EVALUATED_CLAUSE_IDS = new Set(["FE-102", "FE-103", "SB-202", "SB-203", "SB-205"]);
+
 /** Diff before and after finding sets to identify resolved + new findings. */
 function diffFindings(
   originalFindings: ComplianceFinding[],
@@ -225,8 +229,9 @@ function diffFindings(
 ): { resolvedFindingIds: string[]; newFindings: ComplianceFinding[] } {
   const resolvedFindingIds: string[] = [];
 
-  // An original finding is resolved if no re-eval finding covers the same clause + element
+  // An original finding is resolved if its clause was re-evaluated and no re-eval finding covers the same clause + element
   for (const orig of originalFindings) {
+    if (!EVALUATED_CLAUSE_IDS.has(orig.clauseId)) continue;
     const stillFailing = reEvalFindings.some(
       (nf) => nf.clauseId === orig.clauseId && nf.elementId === orig.elementId
     );

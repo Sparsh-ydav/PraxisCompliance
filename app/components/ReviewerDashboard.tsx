@@ -14,6 +14,7 @@ export default function ReviewerDashboard() {
   const [applications, setApplications] = useState<QueuedApplication[]>(sortBySeverity(QUEUED_APPLICATIONS));
   const [selectedApp, setSelectedApp] = useState<QueuedApplication | null>(null);
   const [draftLetter, setDraftLetter] = useState<string>("");
+  const [usedFallback, setUsedFallback] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -25,6 +26,7 @@ export default function ReviewerDashboard() {
   async function loadApplication(app: QueuedApplication) {
     setSelectedApp(app);
     setIsEditing(false);
+    setUsedFallback(false);
     setLoading(true);
 
     const res = await fetch("/api/correction-drafter", {
@@ -35,6 +37,7 @@ export default function ReviewerDashboard() {
 
     const data = await res.json();
     setDraftLetter(data.letterText || "Error loading letter");
+    setUsedFallback(data.usedFallback === true);
     setLoading(false);
   }
 
@@ -53,7 +56,7 @@ export default function ReviewerDashboard() {
           "reviewer_approved",
           "Reviewer",
           targetName,
-          `Approved application after editing draft correction letter.`
+          `Marked as approved in this demo after opening the letter for edits. Nothing was issued.`
         );
       } else {
         setApprovedAsIs((prev) => prev + 1);
@@ -61,7 +64,7 @@ export default function ReviewerDashboard() {
           "reviewer_approved",
           "Reviewer",
           targetName,
-          `Signed off and issued approval without edits.`
+          `Marked as approved in this demo. Nothing was issued.`
         );
       }
     } else if (newStatus === "rejected") {
@@ -70,7 +73,7 @@ export default function ReviewerDashboard() {
         "reviewer_rejected",
         "Reviewer",
         targetName,
-        `Application rejected by municipal plan reviewer.`
+        `Marked as rejected in this demo. Nothing was sent.`
       );
     }
 
@@ -86,7 +89,7 @@ export default function ReviewerDashboard() {
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-municipal-blue dark:text-slate-100">Reviewer Dashboard</h1>
           <p className="text-xs md:text-sm text-muted dark:text-slate-400 mt-1">
-            Municipal Corporation — Department of Town Planning &amp; Building Sanction (NBC 2016)
+            Demo review queue with sample applications and sample NBC 2016 clauses
           </p>
         </div>
         <div className="text-xs bg-card dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-card-border dark:border-slate-800 shadow-xs">
@@ -124,7 +127,7 @@ export default function ReviewerDashboard() {
           }`}
         >
           <span>📋</span>
-          <span>Audit Trail</span>
+          <span>Activity Log</span>
         </button>
         <button
           onClick={() => {
@@ -142,7 +145,7 @@ export default function ReviewerDashboard() {
         </button>
       </div>
 
-      {/* Tab 1: Audit Trail */}
+      {/* Tab 1: Activity Log */}
       {activeSubTab === "audit" && <AuditLog />}
 
       {/* Tab 2: Jurisdiction Memory */}
@@ -156,6 +159,9 @@ export default function ReviewerDashboard() {
               <h2 className="text-xl font-semibold mb-4 text-slate-800 dark:text-slate-200">
                 Pending Plan Submissions ({pendingApps.length})
               </h2>
+              <p className="-mt-3 mb-4 text-xs text-slate-500 dark:text-slate-400">
+                These are sample applications with saved sample findings.
+              </p>
 
               <div className="space-y-3">
                 {pendingApps.map((app) => (
@@ -229,14 +235,22 @@ export default function ReviewerDashboard() {
                   </div>
                 ) : (
                   <p className="text-emerald-700 dark:text-emerald-300 font-bold mb-6 bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    ✓ No issues detected — Application complies with all requirements.
+                    ✓ No issues in the saved findings for this sample application.
                   </p>
                 )}
 
                 <h3 className="font-semibold text-lg mb-3 text-slate-900 dark:text-slate-100">Draft Correction Letter</h3>
+                {usedFallback && (
+                  <div
+                    role="status"
+                    className="mb-3 p-3.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-sm font-semibold"
+                  >
+                    Showing a saved sample result
+                  </div>
+                )}
                 {loading ? (
                   <div className="p-8 text-center text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
-                    Generating official correction letter draft…
+                    Loading sample correction letter…
                   </div>
                 ) : isEditing ? (
                   <textarea
@@ -257,7 +271,7 @@ export default function ReviewerDashboard() {
                         onClick={() => updateStatus(selectedApp.id, "approved", false)}
                         className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
                       >
-                        Sign Off &amp; Issue
+                        Mark as Approved
                       </button>
                       <button
                         onClick={() => {
@@ -293,7 +307,7 @@ export default function ReviewerDashboard() {
                         }}
                         className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
                       >
-                        Sign Off Edited Letter
+                        Mark as Approved with Edits
                       </button>
                       <button
                         onClick={() => setIsEditing(false)}

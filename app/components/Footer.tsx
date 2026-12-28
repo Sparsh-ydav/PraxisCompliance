@@ -17,17 +17,9 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-sm text-muted dark:text-slate-400 leading-relaxed max-w-sm">
-              Municipal building permit compliance &amp; pre-submission readiness platform.
-              Informed by historical correction letters and jurisdiction-specific review patterns
-              to eliminate preventable revision cycles.
+              Student prototype. It checks sample blueprints against sample NBC 2016 clauses and
+              hand-written reviewer patterns.
             </p>
-            <div className="flex items-center gap-3 pt-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>GovCloud Operational</span>
-              </div>
-              <span className="text-xs font-mono text-muted dark:text-slate-500">v2.4.1</span>
-            </div>
           </div>
 
           {/* Col 3: Platform Tools */}
@@ -65,7 +57,7 @@ export default function Footer() {
                   href="/login"
                   className="text-muted dark:text-slate-400 hover:text-signature-ink dark:hover:text-blue-400 transition-colors"
                 >
-                  Municipal Sign-In
+                  Demo sign-in
                 </Link>
               </li>
             </ul>
@@ -74,23 +66,11 @@ export default function Footer() {
           {/* Col 4: Building Codes */}
           <div>
             <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-municipal-blue dark:text-blue-300 mb-4">
-              Regulatory Codes
+              Building Code
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li className="text-muted dark:text-slate-400">
-                <span className="font-medium text-foreground dark:text-slate-200">NBC 2016</span> Part 4 &amp; 8
-              </li>
-              <li className="text-muted dark:text-slate-400">
-                <span className="font-medium text-foreground dark:text-slate-200">ICC IBC 2024</span> Core Model
-              </li>
-              <li className="text-muted dark:text-slate-400">
-                <span className="font-medium text-foreground dark:text-slate-200">IRC 2024</span> Residential Egress
-              </li>
-              <li className="text-muted dark:text-slate-400">
-                <span className="font-medium text-foreground dark:text-slate-200">ADA Title III</span> Access Paths
-              </li>
-              <li className="text-muted dark:text-slate-400">
-                <span className="font-medium text-foreground dark:text-slate-200">Local Zoning</span> Bylaw Matrix
+                <span className="font-medium text-foreground dark:text-slate-200">NBC 2016</span> sample clauses
               </li>
             </ul>
           </div>
@@ -98,7 +78,7 @@ export default function Footer() {
           {/* Col 5: Governance & Legal */}
           <div>
             <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-municipal-blue dark:text-blue-300 mb-4">
-              Legal &amp; Trust
+              Legal
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
@@ -106,7 +86,7 @@ export default function Footer() {
                   href="/privacy"
                   className="text-muted dark:text-slate-400 hover:text-signature-ink dark:hover:text-blue-400 transition-colors font-medium"
                 >
-                  Privacy Policy
+                  Privacy
                 </Link>
               </li>
               <li>
@@ -114,39 +94,31 @@ export default function Footer() {
                   href="/copyright"
                   className="text-muted dark:text-slate-400 hover:text-signature-ink dark:hover:text-blue-400 transition-colors font-medium"
                 >
-                  Copyright &amp; IP Notice
+                  Copyright &amp; Sources
                 </Link>
-              </li>
-              <li className="text-muted dark:text-slate-400 text-xs leading-relaxed pt-1">
-                Zero training on private CAD files without explicit applicant opt-in.
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Statutory Governance Safeguard Box */}
+        {/* Prototype Notice */}
         <div className="mt-12 p-4 rounded-xl border border-card-border bg-card/60 dark:bg-slate-950/60 text-xs text-muted dark:text-slate-400 leading-relaxed">
-          <span className="font-bold text-foreground dark:text-slate-200">Statutory Governance Notice:</span>{" "}
-          PraxisCompliance operates strictly as an architectural pre-submission auditor and decision-support tool.
-          The platform calculates an Approval Readiness Score and flags potential municipal code non-conformances based
-          on historical review patterns. The platform does not issue statutory building permits, grant zoning variances,
-          or approve applications. All final permit determinations, approvals, and variances are reserved exclusively
-          to authorized human municipal plans examiners and building officials.
+          <span className="font-bold text-foreground dark:text-slate-200">Prototype Notice:</span>{" "}
+          The readiness score is a demo figure. PraxisCompliance does not issue permits or approve applications.
         </div>
 
         {/* Bottom bar */}
         <div className="mt-8 pt-6 border-t border-card-border flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-muted dark:text-slate-500">
           <p>
-            &copy; {new Date().getFullYear()} PraxisCompliance Systems Inc. All rights reserved.
+            &copy; {new Date().getFullYear()} PraxisCompliance. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
             <Link href="/privacy" className="hover:underline">
-              Privacy Policy
+              Privacy
             </Link>
             <Link href="/copyright" className="hover:underline">
-              Copyright &amp; Licensing
+              Copyright &amp; Sources
             </Link>
-            <span className="text-[11px] font-mono">SOC 2 Type II Certified Pipeline</span>
           </div>
         </div>
       </div>

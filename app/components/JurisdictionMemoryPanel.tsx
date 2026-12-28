@@ -20,14 +20,14 @@ export default function JurisdictionMemoryPanel() {
           <div className="flex items-center gap-2">
             <span className="text-xl">🏛️</span>
             <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-              Jurisdiction Memory — National Building Code of India (NBC 2016)
+              Jurisdiction Memory — Sample Reviewer Patterns
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-900 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
-              {LEARNED_PATTERNS.length} Empirical Patterns
+              {LEARNED_PATTERNS.length} Sample Patterns
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-            Empirical enforcement patterns extracted from historical correction letters and reviewer actions.
+            Hand-written sample patterns showing how a reviewer might apply the code. No past permits were analyzed.
           </p>
         </div>
 
@@ -70,8 +70,8 @@ export default function JurisdictionMemoryPanel() {
       <div className="my-3.5 p-3.5 rounded-lg bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900 flex items-start gap-2.5 text-xs text-purple-900 dark:text-purple-300">
         <span className="text-base flex-shrink-0">ℹ️</span>
         <div className="leading-relaxed">
-          <span className="font-bold">Formal Separation of Sourcing:</span> These insights reflect
-          <strong className="underline decoration-purple-400 decoration-2 ml-1">observed historical reviewer behavior</strong>, not statutory codified law. They are derived from analyzed historical permit files to predict reviewer interpretation, and are explicitly distinct from the statutory regulation retriever output.
+          <span className="font-bold">Formal Separation of Sourcing:</span> These patterns are
+          <strong className="underline decoration-purple-400 decoration-2 ml-1">hand-written examples of reviewer behavior</strong>, not code clauses. They cite the sample correction letters, and are kept separate from the sample NBC 2016 clauses.
         </div>
       </div>
 
@@ -123,20 +123,17 @@ export default function JurisdictionMemoryPanel() {
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]">
-                    {p.evidenceCount} historical cases
-                  </span>
-                  <span className="font-semibold text-purple-700 dark:text-purple-400 font-mono">
-                    {(p.confidenceLevel * 100).toFixed(0)}% confidence
+                    Sample letters: {p.evidenceCount}
                   </span>
                 </div>
               </div>
 
               {isSelected && (
                 <div className="mt-3 pt-2.5 border-t border-purple-200 dark:border-purple-900 text-xs bg-white dark:bg-slate-900 p-3 rounded-lg border border-purple-100 dark:border-purple-900 space-y-1.5">
-                  <div className="font-semibold text-purple-950 dark:text-purple-300">Reviewer Behavior In Practice:</div>
+                  <div className="font-semibold text-purple-950 dark:text-purple-300">Sample Reviewer Behavior:</div>
                   <p className="text-slate-700 dark:text-slate-300 italic">"{p.enforcementBehavior}"</p>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                    Citing Historical Permits:{" "}
+                    Sample Correction Letters:{" "}
                     <span className="font-mono text-purple-900 dark:text-purple-300 font-medium">
                       {p.sourceCases.join(", ")}
                     </span>

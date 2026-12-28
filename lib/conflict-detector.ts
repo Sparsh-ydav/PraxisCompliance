@@ -39,11 +39,11 @@ export const AUTHORED_CONFLICTS: RegulationConflict[] = [
       requirement: "Limits uncounted architectural projections into required open spaces/setbacks to a maximum of 0.6 m (600 mm / 24 inches).",
     },
     conflictDescription:
-      "Statutory contradiction: Fire & Life Safety (NBC 2016 Part 4, Cl 4.10.3) mandates a minimum 900 mm (36-inch) exterior projection for basement egress wells, while Development Control (NBC 2016 Part 3, Cl 8.4.1) strictly limits projections exceeding 600 mm (24 inches) into the side yard open space without a variance. On any side wall where setback clearance is constrained, complying with Life Safety guarantees a side open space encroachment violation.",
+      "The sample clauses contradict each other: Fire & Life Safety (NBC 2016 Part 4, Cl 4.10.3) mandates a minimum 900 mm (36-inch) exterior projection for basement egress wells, while Development Control (NBC 2016 Part 3, Cl 8.4.1) strictly limits projections exceeding 600 mm (24 inches) into the side yard open space without a variance. On any side wall where setback clearance is constrained, complying with Life Safety guarantees a side open space encroachment violation.",
     affectedScenario: "Basement habitable room conversions or additions featuring below-grade egress window wells facing a side property boundary (e.g. Blueprint B).",
     severity: "conflict_human_review",
     recommendedResolution:
-      "Route to Municipal Chief Town Planner / Chief Building Official for administrative harmonization under NBC 2016 Part 2, Clause 12.5. By statutory precedence, Life Safety requirements (Part 4) take precedence over general projection limits (Part 3).",
+      "Ask a human reviewer to decide which clause applies. This app does not decide it.",
   },
   {
     id: "conf-fe103-fe102",
@@ -63,7 +63,7 @@ export const AUTHORED_CONFLICTS: RegulationConflict[] = [
     affectedScenario: "Habitable bedroom additions specifying minimal manufactured sashes.",
     severity: "conflict_human_review",
     recommendedResolution:
-      "Staff clarification issued during plan scrutiny: Inform applicant that minimum linear dimensions and aggregate net clear area/ventilation ratio are compound requirements.",
+      "Explain that both apply: the opening must meet the minimum width and height as well as the minimum area and ventilation ratio.",
   },
 ];
 

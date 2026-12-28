@@ -34,6 +34,11 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200 flex flex-col selection:bg-accent/20">
+      {/* Prototype Notice */}
+      <p className="w-full px-6 py-2 text-center text-sm font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-b border-amber-200 dark:border-amber-900">
+        Student prototype. Sample data only.
+      </p>
+
       {/* Navigation */}
       <nav className="border-b border-card-border bg-card/90 dark:bg-slate-900/90 sticky top-0 z-30 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
@@ -89,8 +94,8 @@ export default function LandingPage() {
               Stop writing the same correction letter twice.
             </h1>
             <p className="text-base md:text-lg text-muted dark:text-slate-400 mb-8 max-w-xl leading-relaxed">
-              PraxisCompliance evaluates CAD blueprints against municipal zoning bylaws, NBC 2016 / IBC regulations,
-              and historical reviewer correction letters. Resolve blocking egress and setback conflicts before formal plan filing.
+              PraxisCompliance checks sample blueprints against sample NBC 2016 clauses and hand-written
+              reviewer patterns. It shows how egress and setback issues could be spotted before a plan is filed.
             </p>
 
             {/* CTA buttons */}
@@ -112,14 +117,8 @@ export default function LandingPage() {
 
             {/* Standards Ticker */}
             <div className="pt-2 text-xs font-mono text-muted dark:text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="font-semibold text-foreground dark:text-slate-300">Codified Standards:</span>
-              <span>NBC 2016 Part 4 &amp; 8</span>
-              <span>&bull;</span>
-              <span>ICC IBC 2024</span>
-              <span>&bull;</span>
-              <span>IRC Residential</span>
-              <span>&bull;</span>
-              <span>ADA Title III</span>
+              <span className="font-semibold text-foreground dark:text-slate-300">Sample clauses:</span>
+              <span>NBC 2016 Parts 2, 3, 4 &amp; 8</span>
             </div>
           </div>
 
@@ -138,78 +137,35 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Enterprise Impact Metrics Bar */}
-        <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4 mt-12 mb-16">
-          <div className="p-5 rounded-xl border border-card-border bg-card dark:bg-slate-900 shadow-xs">
-            <div className="text-3xl font-black font-mono text-signature-ink dark:text-blue-400">71.4%</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted dark:text-slate-400 mt-1">
-              Fewer Correction Cycles
-            </div>
-            <div className="text-[11px] text-muted/80 dark:text-slate-500 mt-1 leading-normal">
-              First-round plan deficiency letters averted in pilot municipalities
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl border border-card-border bg-card dark:bg-slate-900 shadow-xs">
-            <div className="text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">18.2 Days</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted dark:text-slate-400 mt-1">
-              Turnaround Saved
-            </div>
-            <div className="text-[11px] text-muted/80 dark:text-slate-500 mt-1 leading-normal">
-              Average reduction from submission intake to reviewer approval
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl border border-card-border bg-card dark:bg-slate-900 shadow-xs">
-            <div className="text-3xl font-black font-mono text-foreground dark:text-slate-100">94.6%</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted dark:text-slate-400 mt-1">
-              Detection Precision
-            </div>
-            <div className="text-[11px] text-muted/80 dark:text-slate-500 mt-1 leading-normal">
-              Validated against 1,420+ historical municipal correction letters
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl border border-card-border bg-card dark:bg-slate-900 shadow-xs">
-            <div className="text-3xl font-black font-mono text-amber-600 dark:text-amber-400">19,800+</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted dark:text-slate-400 mt-1">
-              Codified Clauses
-            </div>
-            <div className="text-[11px] text-muted/80 dark:text-slate-500 mt-1 leading-normal">
-              Indexed across NBC 2016, IBC, IRC &amp; local zoning bylaws
-            </div>
-          </div>
-        </div>
-
         {/* Before / After Comparison */}
-        <div className="relative z-10 grid md:grid-cols-2 gap-6 mb-16">
+        <div className="relative z-10 grid md:grid-cols-2 gap-6 mt-12 mb-16">
           <div className="border border-card-border dark:border-slate-800 rounded-xl p-6 bg-card dark:bg-slate-900 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono uppercase tracking-wider">
-                Conventional Municipal Intake
+                Without a Pre-Check
               </span>
-              <span className="text-xs font-mono text-muted dark:text-slate-500">2–3 Weeks Delay</span>
+              <span className="text-xs font-mono text-muted dark:text-slate-500">Example</span>
             </div>
             <div className="space-y-2.5 text-xs text-muted dark:text-slate-300">
               <div className="flex items-start gap-2">
                 <span className="font-mono text-slate-400">01</span>
-                <span>Applicant files unverified blueprint via online portal or counter</span>
+                <span>Applicant files a blueprint with a 16&quot; wide egress window</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-slate-400">02</span>
-                <span>Plan examiner manually measures egress window net clear opening (14 days queue wait)</span>
+                <span>Plan examiner measures the window against the 20&quot; minimum</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-slate-400">03</span>
-                <span>Reviewer writes 4-page formal Correction Notice for 16&quot; width non-conformance</span>
+                <span>Reviewer writes a correction letter about the window width</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-slate-400">04</span>
-                <span>Applicant redesigns, shifts window east, and re-submits</span>
+                <span>Applicant shifts the window east and re-submits</span>
               </div>
               <div className="flex items-start gap-2 text-rose-600 dark:text-rose-400 font-semibold pt-1">
                 <span>&times;</span>
-                <span>New revision inadvertently infringes 6 ft side-yard setback — triggering revision cycle #2</span>
+                <span>The move cuts the side setback below 6 ft, so another correction is needed</span>
               </div>
             </div>
           </div>
@@ -217,50 +173,50 @@ export default function LandingPage() {
           <div className="border border-emerald-500/50 dark:border-emerald-600/60 rounded-xl p-6 bg-card dark:bg-slate-900 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono uppercase tracking-wider">
-                PraxisCompliance Pre-Audit
+                PraxisCompliance Demo
               </span>
-              <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">Immediate Readiness</span>
+              <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">Sample Blueprint B</span>
             </div>
             <div className="space-y-2.5 text-xs text-slate-text dark:text-slate-300">
               <div className="flex items-start gap-2">
                 <span className="font-mono text-emerald-600 font-bold">01</span>
-                <span>Applicant uploads blueprint prior to formal submission</span>
+                <span>Applicant picks a sample blueprint to check</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-emerald-600 font-bold">02</span>
-                <span>Engine flags NBC Clause 4.10 violation on Window W2 (16&quot; vs 20&quot; required)</span>
+                <span>Window W2 is flagged under sample NBC Clause 4.10 (16&quot; vs 20&quot; minimum)</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-emerald-600 font-bold">03</span>
-                <span><strong>The Ripple Effect Simulator</strong> warns: widening W2 eastward infringes Setback S3</span>
+                <span><strong>The Ripple Effect Simulator</strong> tests moving W2 300 mm east</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="font-mono text-emerald-600 font-bold">04</span>
-                <span>Applicant selects compliant 22&quot; casement fix, achieving 100/100 Readiness Score</span>
+                <span>The egress findings stay open, and a side setback finding is added</span>
               </div>
               <div className="flex items-start gap-2 text-emerald-600 dark:text-emerald-400 font-semibold pt-1">
                 <span>&check;</span>
-                <span>Plan examiner verifies clean submission and signs off without correction letters</span>
+                <span>Applicant sees that moving the window does not fix it, before re-submitting</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Audited Precedent Case Studies */}
+      {/* Sample Case Studies */}
       <section className="bg-card/60 dark:bg-slate-900/50 border-y border-card-border py-16">
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div>
               <div className="text-xs font-bold font-mono text-signature-ink dark:text-blue-400 uppercase tracking-wider mb-2">
-                Municipal Case Precedents
+                Sample Cases
               </div>
               <h2 className="text-2xl md:text-3xl font-extrabold text-municipal-blue dark:text-slate-100 tracking-tight">
-                Authentic Pre-Submission Audits
+                Sample Pre-Submission Audits
               </h2>
             </div>
             <p className="text-xs text-muted dark:text-slate-400 max-w-md">
-              Real municipal inspection data evaluated against NBC 2016 building bylaws and historical correction letters.
+              Made-up example cases. Scores and findings are the saved sample results for each sample blueprint.
             </p>
           </div>
 
@@ -272,27 +228,27 @@ export default function LandingPage() {
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
                     BPR-2025-0388
                   </span>
-                  <span className="text-xs font-mono font-bold text-rose-600">Score: 40/100</span>
+                  <span className="text-xs font-mono font-bold text-rose-600">Score: 20/100</span>
                 </div>
                 <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-1">
                   Basement Bedroom Conversion
                 </h3>
-                <p className="text-xs text-muted mb-4">45 Birchwood Lane &bull; Single Family Dwelling</p>
+                <p className="text-xs text-muted mb-4">45 Birchwood Lane &bull; R-1 District</p>
                 <div className="space-y-2 text-xs border-t border-card-border pt-3">
                   <p className="text-rose-600 dark:text-rose-400 font-semibold">
-                    &bull; Blocking: NBC Part 4 Cl 4.10 (Window W2 opening 16&quot; &lt; 20&quot; min)
+                    &bull; 3 Blocking: NBC Part 4 Cl 4.10 (Window W2: width 16&quot; &lt; 20&quot;, height 22&quot; &lt; 24&quot;, sill 50&quot; &gt; 44&quot;)
                   </p>
                   <p className="text-rose-600 dark:text-rose-400 font-semibold">
-                    &bull; Blocking: NBC Part 4 Table 7 (Missing interconnected smoke alarm)
+                    &bull; 1 Blocking: NBC Part 4 Table 7 (No interconnected smoke alarm plan)
                   </p>
                   <p className="text-muted dark:text-slate-400">
-                    &bull; Reviewer Pattern: Egress width strictly enforced without tolerance.
+                    &bull; Sample reviewer pattern: no rounding on egress window width.
                   </p>
                 </div>
               </div>
               <div className="mt-6 pt-3 border-t border-card-border text-[11px] font-mono text-muted flex justify-between">
                 <span>Action: Remediation required</span>
-                <span className="text-signature-ink font-semibold">Demo Blueprint A</span>
+                <span className="text-signature-ink font-semibold">Sample Blueprint B</span>
               </div>
             </div>
 
@@ -303,27 +259,27 @@ export default function LandingPage() {
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
                     BPR-2025-0402
                   </span>
-                  <span className="text-xs font-mono font-bold text-amber-600">Score: 75/100</span>
+                  <span className="text-xs font-mono font-bold text-amber-600">Score: 95/100</span>
                 </div>
                 <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-1">
                   Side-Yard Kitchen Addition
                 </h3>
-                <p className="text-xs text-muted mb-4">88 Maple Street &bull; R-2 Residential District</p>
+                <p className="text-xs text-muted mb-4">88 Maple Street &bull; R-1 District</p>
                 <div className="space-y-2 text-xs border-t border-card-border pt-3">
                   <p className="text-amber-600 dark:text-amber-400 font-semibold">
-                    &bull; Advisory: NBC Part 3 Cl 8.2.3 (Side setback 1.68 m vs 1.8 m req)
+                    &bull; Advisory: NBC Part 3 Cl 8.2.3 (Side setback 1.73 m vs 1.8 m min)
                   </p>
                   <p className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    &bull; Administrative Waiver Eligible under NBC Part 2 Cl 12.5 (&lt; 150 mm)
+                    &bull; Within the 150 mm waiver limit in sample NBC Part 2 Cl 12.5
                   </p>
                   <p className="text-muted dark:text-slate-400">
-                    &bull; Historical Pattern: 92% approval rate with surveyor demarcation.
+                    &bull; Sample reviewer pattern: waiver granted with a surveyor plan.
                   </p>
                 </div>
               </div>
               <div className="mt-6 pt-3 border-t border-card-border text-[11px] font-mono text-muted flex justify-between">
                 <span>Action: Attach surveyor plan</span>
-                <span className="text-signature-ink font-semibold">Demo Blueprint B</span>
+                <span className="text-signature-ink font-semibold">Sample Blueprint C</span>
               </div>
             </div>
 
@@ -337,24 +293,24 @@ export default function LandingPage() {
                   <span className="text-xs font-mono font-bold text-emerald-600">Score: 100/100</span>
                 </div>
                 <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-1">
-                  Rear Master Suite Addition
+                  Rear Bedroom Addition
                 </h3>
-                <p className="text-xs text-muted mb-4">302 Cedar Court &bull; Low-Density Residential</p>
+                <p className="text-xs text-muted mb-4">302 Cedar Court &bull; R-1 District</p>
                 <div className="space-y-2 text-xs border-t border-card-border pt-3">
                   <p className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    &bull; Egress: 24&quot; &times; 36&quot; casement verified (Exceeds 500 mm)
+                    &bull; Egress: Window W1 is 48&quot; wide &times; 54&quot; high (min 20&quot; &times; 24&quot;)
                   </p>
                   <p className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    &bull; Setbacks: 8.2 m rear open space satisfies 7.5 m requirement
+                    &bull; Setbacks: side 8 ft (min 6 ft), rear 28 ft (min 25 ft)
                   </p>
                   <p className="text-muted dark:text-slate-400">
-                    &bull; Reviewer Pattern: Zero historical correction items on file.
+                    &bull; The saved sample result has no findings. A live AI check can still find some.
                   </p>
                 </div>
               </div>
               <div className="mt-6 pt-3 border-t border-card-border text-[11px] font-mono text-muted flex justify-between">
-                <span>Action: Fast-track sign-off</span>
-                <span className="text-signature-ink font-semibold">Demo Blueprint C</span>
+                <span>Action: None in saved result</span>
+                <span className="text-signature-ink font-semibold">Sample Blueprint A</span>
               </div>
             </div>
           </div>
@@ -369,11 +325,11 @@ export default function LandingPage() {
               For Architects &amp; Permit Expeditors
             </div>
             <h2 className="text-2xl md:text-3xl font-bold text-municipal-blue dark:text-slate-100 mb-4">
-              Pre-submission readiness, zero guesswork.
+              Pre-submission checks on sample blueprints.
             </h2>
             <p className="text-sm text-muted dark:text-slate-400 mb-6 leading-relaxed">
-              Upload your architectural drawings in vector PDF or raster format. PraxisCompliance parses room
-              dimensions, window clearances, and boundary offsets against codified regulations and learned municipal review habits.
+              Pick a sample blueprint. PraxisCompliance checks its preset measurements against sample regulation
+              clauses and sample reviewer patterns. If the AI is unavailable, it shows a saved sample result.
             </p>
             <ul className="space-y-3 text-xs text-foreground dark:text-slate-300 mb-8">
               <li className="flex items-center gap-2">
@@ -382,11 +338,11 @@ export default function LandingPage() {
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-emerald-600 font-bold">&check;</span>
-                <span>Exact building code section citations (e.g., NBC 2016 Part 4 Cl 4.10)</span>
+                <span>Sample NBC 2016 clause citations (e.g., Part 4 Cl 4.10)</span>
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-emerald-600 font-bold">&check;</span>
-                <span>Multi-factor Ripple Effect simulation to prevent cascading side-setback violations</span>
+                <span>Ripple Effect simulation that shows when moving a window adds a side setback finding</span>
               </li>
             </ul>
             <button
@@ -405,8 +361,8 @@ export default function LandingPage() {
               Severity-sorted queues &amp; AI drafting co-pilot.
             </h2>
             <p className="text-sm text-muted dark:text-slate-400 mb-6 leading-relaxed">
-              Reviewer backlogs drop dramatically when submissions arrive pre-screened. When issues persist,
-              PraxisDraft synthesizes preliminary correction letters complete with regulatory citations ready for examiner editing and sign-off.
+              The reviewer demo uses a queue of sample applications. PraxisDraft drafts a letter for each one, citing
+              sample NBC 2016 clauses for any findings, for the reviewer to edit or sign off.
             </p>
             <ul className="space-y-3 text-xs text-foreground dark:text-slate-300 mb-8">
               <li className="flex items-center gap-2">
@@ -415,11 +371,11 @@ export default function LandingPage() {
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-emerald-600 font-bold">&check;</span>
-                <span>Reviewer sign-off controls: approve as-is, edit draft, or reject with notes</span>
+                <span>Reviewer sign-off controls: approve as-is, edit draft, or reject</span>
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-emerald-600 font-bold">&check;</span>
-                <span>Immutable cryptographic session audit trail for legal compliance</span>
+                <span>Session activity log of checks, simulations and reviewer decisions</span>
               </li>
             </ul>
             <button
@@ -440,7 +396,7 @@ export default function LandingPage() {
               Four Core Capabilities
             </h2>
             <p className="text-xs text-muted dark:text-slate-400">
-              Engineered specifically for the nuances of architectural blueprints and municipal review bureaucracy.
+              What this prototype does with its sample blueprints, sample NBC 2016 clauses and sample correction letters.
             </p>
           </div>
 
@@ -450,11 +406,11 @@ export default function LandingPage() {
                 01
               </div>
               <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-2">
-                Blueprint Evidence &amp; Spatial Parsing
+                Sample Blueprint Evidence
               </h3>
               <p className="text-xs text-muted dark:text-slate-400 leading-relaxed">
-                Every finding links directly to extracted blueprint elements. The system computes net clear openings
-                (deducting sash frames and masonry rebates) and verifies sill heights against finished floor levels.
+                The sample blueprints come with preset room, window and setback measurements. These are checked against
+                sample regulation clauses, and findings can show the measurement behind them.
               </p>
             </div>
 
@@ -466,8 +422,8 @@ export default function LandingPage() {
                 The Ripple Effect Simulator
               </h3>
               <p className="text-xs text-muted dark:text-slate-400 leading-relaxed">
-                Fixing one code non-conformance frequently violates an adjacent requirement. Our modular simulation
-                graph traces how dimension modifications propagate across setback, structural, and egress dependencies.
+                A change made to fix one finding can add another. The simulator moves a window on a sample blueprint,
+                reruns rule-based egress and setback checks, and shows which findings change.
               </p>
             </div>
 
@@ -476,11 +432,11 @@ export default function LandingPage() {
                 03
               </div>
               <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-2">
-                Jurisdiction Memory Intelligence
+                Jurisdiction Memory
               </h3>
               <p className="text-xs text-muted dark:text-slate-400 leading-relaxed">
-                Building bylaws are interpreted differently across municipal borders. PraxisCompliance extracts learned
-                enforcement behaviors from historical correction letters—differentiating strict thresholds from standard administrative waivers.
+                Shows preset reviewer patterns based on sample correction letters. Some are stricter than the sample
+                clauses, and some are more lenient.
               </p>
             </div>
 
@@ -489,11 +445,11 @@ export default function LandingPage() {
                 04
               </div>
               <h3 className="text-base font-bold text-foreground dark:text-slate-100 mb-2">
-                Statutory Reviewer Decision Support
+                Reviewer Decision Support
               </h3>
               <p className="text-xs text-muted dark:text-slate-400 leading-relaxed">
-                Municipal reviewers retain final statutory determination. The platform auto-generates preliminary notices
-                that examiners can sign off as-is, edit, or reject, accompanied by a complete cryptographic audit log.
+                The reviewer demo drafts letters for sample applications. The reviewer can sign off as-is, edit, or reject,
+                with decisions recorded in a session activity log. No real permits are approved or issued.
               </p>
             </div>
           </div>

@@ -50,14 +50,14 @@ export default function AuditLog() {
           <div className="flex items-center gap-2">
             <span className="text-xl">📋</span>
             <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-              System Audit Trail — Immutable Session Log
+              Session Activity Log
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
               {entries.length} Events Logged
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Chronological log of applicant submissions, ripple simulations, and reviewer approvals/rejections.
+            Actions from this session. Kept in memory only, so it clears when the page is refreshed.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ export default function AuditLog() {
       <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto pr-1">
         {filteredEntries.length === 0 ? (
           <div className="text-center py-6 text-xs text-slate-400 dark:text-slate-500">
-            No audit log entries matching filter.
+            {entries.length === 0 ? "No activity yet in this session." : "No entries match this filter."}
           </div>
         ) : (
           filteredEntries.map((entry) => {

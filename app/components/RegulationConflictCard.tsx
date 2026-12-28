@@ -17,11 +17,11 @@ export default function RegulationConflictCard({ conflict }: { conflict: Regulat
                 {conflict.title}
               </h4>
               <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-purple-200 dark:bg-purple-900/80 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 animate-pulse font-mono">
-                Regulation Conflict — Flagged for Human Review
+                Sample Conflict
               </span>
             </div>
             <p className="text-xs text-purple-900/80 dark:text-purple-300/80 mt-1 leading-relaxed">
-              Statutory contradiction between <strong className="font-semibold font-mono">{conflict.clauseA.id}</strong> ({conflict.clauseA.section}) and <strong className="font-semibold font-mono">{conflict.clauseB.id}</strong> ({conflict.clauseB.section}). Applicant is not at fault.
+              Hand-written sample conflict between <strong className="font-semibold font-mono">{conflict.clauseA.id}</strong> ({conflict.clauseA.section}) and <strong className="font-semibold font-mono">{conflict.clauseB.id}</strong> ({conflict.clauseB.section}).
             </p>
           </div>
         </div>
@@ -30,7 +30,7 @@ export default function RegulationConflictCard({ conflict }: { conflict: Regulat
           onClick={() => setIsExpanded(!isExpanded)}
           className="text-xs font-semibold text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-100 bg-purple-100 dark:bg-purple-900/60 hover:bg-purple-200 dark:hover:bg-purple-800 px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 transition-colors flex-shrink-0 cursor-pointer"
         >
-          {isExpanded ? "Hide Details ▲" : "View Contradiction ▼"}
+          {isExpanded ? "Hide Details ▲" : "View Sample Conflict ▼"}
         </button>
       </div>
 
@@ -56,14 +56,14 @@ export default function RegulationConflictCard({ conflict }: { conflict: Regulat
           </div>
 
           <div className="p-3 bg-purple-100/60 dark:bg-purple-950/60 rounded-lg border border-purple-200 dark:border-purple-900 text-purple-950 dark:text-purple-200">
-            <div className="font-bold mb-1">Causal Impact Analysis:</div>
+            <div className="font-bold mb-1">About This Sample Conflict:</div>
             <p className="leading-relaxed">{conflict.conflictDescription}</p>
           </div>
 
           <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 flex items-start gap-2">
             <span className="text-base">🛡️</span>
             <div>
-              <div className="font-bold text-emerald-900 dark:text-emerald-300">Recommended Administrative Action:</div>
+              <div className="font-bold text-emerald-900 dark:text-emerald-300">Suggested Action (Sample):</div>
               <p className="mt-0.5 leading-relaxed">{conflict.recommendedResolution}</p>
             </div>
           </div>

@@ -96,10 +96,10 @@ export default function EvidenceChain({
           <span className="text-lg">🕸️</span>
           <div>
             <h3 className="font-bold text-sm md:text-base tracking-tight">
-              Graph Analysis Engine — Causal Verification
+              Evidence and Impact Graphs
             </h3>
             <p className="text-[11px] text-slate-300 dark:text-slate-400">
-              {currentGraph?.description || "Directed graph connecting facts to regulations"}
+              {currentGraph?.description || "Links findings to blueprint elements and sample clauses"}
             </p>
           </div>
         </div>
@@ -219,10 +219,10 @@ export default function EvidenceChain({
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1">📐 Blueprint Element</span>
           <span className="flex items-center gap-1">📜 Regulation Clause</span>
-          <span className="flex items-center gap-1">🧠 Observed Pattern</span>
+          <span className="flex items-center gap-1">🧠 Sample Pattern</span>
         </div>
         <span className="font-medium text-slate-600 dark:text-slate-300 font-mono">
-          Source: Deterministic Regulatory Dependency Graph
+          Source: findings above and sample data
         </span>
       </div>
     </div>

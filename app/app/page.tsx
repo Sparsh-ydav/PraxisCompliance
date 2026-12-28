@@ -47,7 +47,7 @@ function AppContent() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedBlueprint, setSelectedBlueprint] = useState<Blueprint | null>(null);
-  const [result, setResult] = useState<ComplianceResult | null>(null);
+  const [result, setResult] = useState<(ComplianceResult & { usedFallback?: boolean }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -187,7 +187,7 @@ function AppContent() {
         "compliance_check_run",
         "Applicant",
         blueprintId,
-        `Executed automated compliance check on ${blueprintId}: ${data.findings?.length || 0} findings detected.`
+        `${data.usedFallback === false ? "Ran an AI compliance check on" : "Showed a saved sample result for"} ${blueprintId}: ${data.findings?.length || 0} findings.`
       );
     } catch (err) {
       console.error("Compliance check failed:", err);
@@ -224,13 +224,14 @@ function AppContent() {
       setPreviousScore(currentScore);
       setCurrentScore(rippleRes.updatedReadinessScore);
       setHasAppliedRipple(true);
-      setScoreStatusNote("Simulation applied: egress issues resolved, setback conflict surfaced by recheck");
+      const simulationNote = `Simulated moving window W2 300 mm east, same size. Saved sample findings resolved: ${rippleRes.resolvedFindingIds.length}. New findings: ${rippleRes.newFindings.map((f) => f.issue).join("; ") || "none"}.`;
+      setScoreStatusNote(simulationNote);
 
       logAuditEvent(
         "ripple_simulation_run",
         "Applicant",
         result.blueprintId,
-        "Simulated moving Window W2 +300mm east: egress issues resolved, setback conflict surfaced."
+        simulationNote
       );
     } catch (err) {
       console.error("Ripple effect recheck failed:", err);
@@ -393,7 +394,7 @@ function AppContent() {
               Applicant Compliance Pre-Check
             </h1>
             <p className="text-sm text-muted dark:text-slate-400 mb-6">
-              Upload an architectural blueprint to verify compliance against the National Building Code of India (NBC 2016) and Municipal Building Bye-Laws before permit submission.
+              Pick a sample blueprint to check against sample NBC 2016 clauses.
             </p>
 
             {/* File Upload Zone */}
@@ -408,10 +409,10 @@ function AppContent() {
               <label htmlFor="blueprint-upload" className="cursor-pointer block">
                 <div className="text-3xl mb-2">📁</div>
                 <p className="text-sm font-semibold text-foreground dark:text-slate-200">
-                  Click to upload blueprint (PDF, PNG, JPG)
+                  Click to choose a file (PDF, PNG, JPG)
                 </p>
                 <p className="text-xs text-muted dark:text-slate-400 mt-1">
-                  Synthetic test files recognized: clean-addition.pdf, basement-bedroom.pdf, setback-kitchen.pdf
+                  Your drawing is not analyzed. The file is sent to the server, but only its name, type and size are used. The name picks which sample blueprint is checked, for example clean-addition.pdf, basement-bedroom.pdf or setback-kitchen.pdf.
                 </p>
               </label>
 
@@ -430,28 +431,31 @@ function AppContent() {
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                 </svg>
-                Classifying blueprint scope and room layout…
+                Guessing the project type from the file name…
               </div>
             )}
 
-            {classificationResponse && (
+            {classificationResponse?.recognized === true && classificationResponse.classification && (
               <div className="mt-4 p-4 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg text-xs">
                 <div className="font-bold text-blue-950 dark:text-blue-200 mb-1 flex items-center justify-between">
-                  <span>Classification: {classificationResponse.classification?.projectType || "Standard Residential Plan"}</span>
-                  <span className="font-mono bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-0.5 rounded text-[10.5px]">
-                    {((classificationResponse.classification?.confidence || 0.95) * 100).toFixed(0)}% Match
-                  </span>
+                  <span>Guess from the file name: {classificationResponse.classification.projectType}</span>
                 </div>
                 <p className="text-blue-900/80 dark:text-blue-300/80">
-                  Detected Rooms: {classificationResponse.classification?.detectedRooms.join(", ") || "Basement Recreation / Sleeping Room"} • Scope: {classificationResponse.classification?.scope || "renovation"}
+                  Guessed rooms: {classificationResponse.classification.detectedRooms.join(", ") || "none"} • Guessed scope: {classificationResponse.classification.scope}
                 </p>
+              </div>
+            )}
+
+            {classificationResponse && classificationResponse.recognized !== true && (
+              <div role="status" className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-600 dark:text-slate-400">
+                File name not recognized. Choose a sample blueprint below instead.
               </div>
             )}
 
             {/* Example Selector */}
             <div className="mt-6 border-t border-slate-100 dark:border-slate-800 pt-4">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2 font-mono">
-                Or choose an example test blueprint
+                Or choose a sample blueprint
               </label>
               <select
                 value={selectedBlueprint?.id || ""}
@@ -464,7 +468,7 @@ function AppContent() {
                 }}
                 className="w-full p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="">-- Choose an example blueprint --</option>
+                <option value="">-- Choose a sample blueprint --</option>
                 {BLUEPRINTS.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.label}
@@ -478,7 +482,7 @@ function AppContent() {
               disabled={loading || !canCheckCompliance}
               className="mt-4 w-full bg-accent text-white p-3 rounded-lg font-bold hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:cursor-not-allowed shadow transition-colors cursor-pointer"
             >
-              {loading ? "Running Multi-Agent Compliance Pipeline…" : "Check Compliance"}
+              {loading ? "Checking…" : "Check Compliance"}
             </button>
           </section>
 
@@ -490,16 +494,25 @@ function AppContent() {
                 <div>
                   <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Findings &amp; Readiness</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Blueprint: <span className="font-semibold text-slate-700 dark:text-slate-300">{activeBlueprint.label}</span>
+                    Sample blueprint: <span className="font-semibold text-slate-700 dark:text-slate-300">{activeBlueprint.label}</span>
                   </p>
                 </div>
                 {hasAppliedRipple && (
                   <span className="text-xs bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse font-mono">
                     <span>⚡</span>
-                    <span>Plan Modification Applied</span>
+                    <span>Simulated Change Applied</span>
                   </span>
                 )}
               </div>
+
+              {result.usedFallback === true && (
+                <div
+                  role="status"
+                  className="p-3.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-sm font-semibold"
+                >
+                  Showing a saved sample result
+                </div>
+              )}
 
               {/* Approval Readiness Score Gauge */}
               {(() => {
@@ -555,12 +568,12 @@ function AppContent() {
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-xl">⚡</span>
                     <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                      The Ripple Engine — Generalized Spatial Simulation
+                      The Ripple Engine — Window Move Simulation
                     </h3>
                   </div>
                   <p className="mb-4 text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                    Simulate modifying blueprint dimensions to resolve egress opening constraints.
-                    Translating Window W2 +300mm east clears egress width/height, but automatically tests proximity to the east lot boundary via the live recheck loop.
+                    Simulate moving window W2 300 mm east. Its size does not change, so the egress findings stay open, and a side setback finding appears because it is closer to the east lot boundary.
+                    The simulation uses fixed rules and the saved sample findings, not the AI, so the score after it always comes from the saved sample.
                   </p>
 
                   <div className="flex items-center gap-3 flex-wrap">
@@ -577,7 +590,7 @@ function AppContent() {
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                             </svg>
-                            Evaluating Spatial Recheck Loop…
+                            Running simulation…
                           </>
                         ) : (
                           "Simulate: Move Window W2 +300mm East"
@@ -586,7 +599,7 @@ function AppContent() {
                     ) : (
                       <div className="flex items-center gap-3">
                         <span className="px-3 py-1.5 text-xs font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 rounded-lg">
-                          ✓ Window Moved +300mm East (Egress Cleared)
+                          Window Moved +300mm East ({lastRippleResult?.resolvedFindingIds.length ?? 0} resolved, {lastRippleResult?.newFindings.length ?? 0} new)
                         </span>
                         <button
                           onClick={handleResetRipple}
@@ -647,14 +660,14 @@ function AppContent() {
                 {result.findings.length === 0 && (
                   <div className="p-5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold rounded-xl flex items-center gap-2">
                     <span className="text-xl">✓</span>
-                    <span>No issues detected in this automated check. All 19 municipal code clauses satisfied.</span>
+                    <span>No findings in this check.</span>
                   </div>
                 )}
               </div>
 
               {/* Agent Pipeline Reasoning */}
               <div className="mt-8 p-4 bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 overflow-auto">
-                <p className="font-semibold mb-2 text-slate-800 dark:text-slate-200 font-mono">Agent Pipeline Reasoning &amp; Governance Trace:</p>
+                <p className="font-semibold mb-2 text-slate-800 dark:text-slate-200 font-mono">Reasoning:</p>
                 <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed">
                   {result.agentReasoning}
                 </pre>
@@ -672,7 +685,7 @@ function AppContent() {
               Reviewer Sign-In Required
             </h2>
             <p className="text-sm text-muted dark:text-slate-400 mb-6 leading-relaxed">
-              The Reviewer Dashboard is restricted to municipal staff to manage application queues, inspect audit logs, and issue official correction letters.
+              This is a demo sign-in: any email and password will work. The applications and correction letters in the Reviewer Dashboard are samples.
             </p>
             <button
               onClick={() => router.push(`/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`)}
