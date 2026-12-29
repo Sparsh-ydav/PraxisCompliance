@@ -1,44 +1,82 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { QueuedApplication, ApplicationStatus } from "@/fixtures/reviewer-queue";
 import { QUEUED_APPLICATIONS, sortBySeverity } from "@/fixtures/reviewer-queue";
 import FindingCard from "@/app/components/FindingCard";
 import ApprovalReadinessGauge, { calculateReadinessScore } from "@/app/components/ApprovalReadinessGauge";
 import AuditLog from "@/app/components/AuditLog";
 import JurisdictionMemoryPanel from "@/app/components/JurisdictionMemoryPanel";
+import Choices from "@/app/components/Choices";
 import { logAuditEvent } from "@/lib/audit-trail";
 
+type View = "queue" | "audit" | "jurisdiction";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "queue", label: "Applications" },
+  { id: "audit", label: "Activity" },
+  { id: "jurisdiction", label: "Reviewer patterns" },
+];
+
+const TEXT_BUTTON =
+  "min-h-11 cursor-pointer text-base font-semibold text-accent underline-offset-4 hover:underline disabled:cursor-default disabled:opacity-60";
+const PAPER = "mt-4 bg-[#f3efe7] p-6 text-base leading-relaxed text-[#1c1610] sm:p-9";
+
 export default function ReviewerDashboard() {
-  const [activeSubTab, setActiveSubTab] = useState<"queue" | "audit" | "jurisdiction">("queue");
+  const [view, setView] = useState<View>("queue");
   const [applications, setApplications] = useState<QueuedApplication[]>(sortBySeverity(QUEUED_APPLICATIONS));
   const [selectedApp, setSelectedApp] = useState<QueuedApplication | null>(null);
   const [draftLetter, setDraftLetter] = useState<string>("");
   const [usedFallback, setUsedFallback] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [letterError, setLetterError] = useState(false);
 
   // Session counters
   const [approvedAsIs, setApprovedAsIs] = useState(0);
   const [editedBeforeApproval, setEditedBeforeApproval] = useState(0);
   const [rejected, setRejected] = useState(0);
 
+  // Letters already written this session, so opening a case again doesn't ask the AI again.
+  const letters = useRef(new Map<string, { text: string; usedFallback: boolean }>());
+  const openCase = useRef<string | null>(null);
+
   async function loadApplication(app: QueuedApplication) {
+    openCase.current = app.id;
     setSelectedApp(app);
     setIsEditing(false);
-    setUsedFallback(false);
-    setLoading(true);
+    setLetterError(false);
 
-    const res = await fetch("/api/correction-drafter", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId: app.id, mode: "reviewer" }),
-    });
+    const known = letters.current.get(app.id);
+    setDraftLetter(known?.text ?? "");
+    setUsedFallback(known?.usedFallback ?? false);
+    setLoading(!known);
+    if (known) return;
 
-    const data = await res.json();
-    setDraftLetter(data.letterText || "Error loading letter");
-    setUsedFallback(data.usedFallback === true);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/correction-drafter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: app.id, mode: "reviewer" }),
+      });
+      if (!res.ok) throw new Error(`The letter route answered ${res.status}`);
+      const data = await res.json();
+      const letter = { text: data.letterText as string, usedFallback: data.usedFallback === true };
+      letters.current.set(app.id, letter);
+      if (openCase.current !== app.id) return; // another case was opened meanwhile
+      setDraftLetter(letter.text);
+      setUsedFallback(letter.usedFallback);
+    } catch (err) {
+      console.error("Loading the letter failed:", err);
+      if (openCase.current === app.id) setLetterError(true);
+    } finally {
+      if (openCase.current === app.id) setLoading(false);
+    }
+  }
+
+  function closeCase() {
+    openCase.current = null;
+    setSelectedApp(null);
   }
 
   function updateStatus(appId: string, newStatus: ApplicationStatus, wasEdited: boolean = false) {
@@ -77,252 +115,181 @@ export default function ReviewerDashboard() {
       );
     }
 
-    setSelectedApp(null);
+    closeCase();
   }
 
   const pendingApps = applications.filter((app) => app.status === "pending");
+  const decided = [
+    approvedAsIs && `${approvedAsIs} approved as is`,
+    editedBeforeApproval && `${editedBeforeApproval} edited and approved`,
+    rejected && `${rejected} rejected`,
+  ].filter(Boolean);
 
-  return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-municipal-blue dark:text-slate-100">Reviewer Dashboard</h1>
-          <p className="text-xs md:text-sm text-muted dark:text-slate-400 mt-1">
-            Demo review queue with sample applications and sample NBC 2016 clauses
-          </p>
-        </div>
-        <div className="text-xs bg-card dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-card-border dark:border-slate-800 shadow-xs">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Session Actions:</span>{" "}
-          <span className="text-emerald-700 dark:text-emerald-400 font-bold">{approvedAsIs}</span> approved as-is,{" "}
-          <span className="text-blue-700 dark:text-blue-400 font-bold">{editedBeforeApproval}</span> edited &amp; approved,{" "}
-          <span className="text-rose-700 dark:text-rose-400 font-bold">{rejected}</span> rejected
-        </div>
-      </div>
-
-      {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 mb-6 border-b border-slate-200 dark:border-slate-800">
-        <button
-          onClick={() => {
-            setActiveSubTab("queue");
-            setSelectedApp(null);
-          }}
-          className={`pb-3 px-4 font-semibold text-sm transition-all border-b-2 cursor-pointer ${
-            activeSubTab === "queue"
-              ? "border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400"
-              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          Application Queue ({pendingApps.length})
+  if (selectedApp) {
+    return (
+      <main className="px-5 pt-10 sm:px-10 sm:pt-16 lg:px-14">
+        <button type="button" onClick={closeCase} className={TEXT_BUTTON}>
+          Back to all applications
         </button>
-        <button
-          onClick={() => {
-            setActiveSubTab("audit");
-            setSelectedApp(null);
-          }}
-          className={`pb-3 px-4 font-semibold text-sm transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-            activeSubTab === "audit"
-              ? "border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400"
-              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          <span>📋</span>
-          <span>Activity Log</span>
-        </button>
-        <button
-          onClick={() => {
-            setActiveSubTab("jurisdiction");
-            setSelectedApp(null);
-          }}
-          className={`pb-3 px-4 font-semibold text-sm transition-all border-b-2 cursor-pointer flex items-center gap-1.5 ${
-            activeSubTab === "jurisdiction"
-              ? "border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400"
-              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          <span>🏛️</span>
-          <span>Jurisdiction Memory</span>
-        </button>
-      </div>
+        <h1 className="mt-4 text-5xl font-light leading-[0.95] tracking-[-0.045em] sm:text-7xl">
+          {selectedApp.applicantName}
+        </h1>
+        <p className="mt-5 text-lg text-muted">
+          {selectedApp.projectType}, {selectedApp.projectAddress}. Case {selectedApp.caseNumber}, filed{" "}
+          {selectedApp.submittedDate}.
+        </p>
 
-      {/* Tab 1: Activity Log */}
-      {activeSubTab === "audit" && <AuditLog />}
-
-      {/* Tab 2: Jurisdiction Memory */}
-      {activeSubTab === "jurisdiction" && <JurisdictionMemoryPanel />}
-
-      {/* Tab 3: Application Queue & Letter Drafting */}
-      {activeSubTab === "queue" && (
-        <>
-          {!selectedApp ? (
-            <div>
-              <h2 className="text-xl font-semibold mb-4 text-slate-800 dark:text-slate-200">
-                Pending Plan Submissions ({pendingApps.length})
-              </h2>
-              <p className="-mt-3 mb-4 text-xs text-slate-500 dark:text-slate-400">
-                These are sample applications with saved sample findings.
-              </p>
-
-              <div className="space-y-3">
-                {pendingApps.map((app) => (
-                  <div
-                    key={app.id}
-                    onClick={() => loadApplication(app)}
-                    className="bg-card dark:bg-slate-900 p-4 border border-card-border dark:border-slate-800 rounded-xl shadow-xs hover:shadow-md cursor-pointer transition-all hover:border-signature-ink dark:hover:border-slate-700"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100">{app.applicantName}</h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400">{app.projectAddress}</p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 font-mono">
-                          {app.projectType} • Case #{app.caseNumber} • Filed {app.submittedDate}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span
-                          className={`inline-block px-3 py-1 rounded-full text-xs font-bold font-mono ${
-                            app.severity === "high"
-                              ? "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
-                              : app.severity === "medium"
-                              ? "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
-                              : "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                          }`}
-                        >
-                          {app.severity.toUpperCase()} RISK
-                        </span>
-                        <p className="text-xs mt-2 text-slate-500 dark:text-slate-400">
-                          {app.blockingCount > 0 && `${app.blockingCount} blocking`}
-                          {app.blockingCount > 0 && app.advisoryCount > 0 && ", "}
-                          {app.advisoryCount > 0 && `${app.advisoryCount} advisory`}
-                          {app.blockingCount === 0 && app.advisoryCount === 0 && "No issues"}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+        <div className="mt-16 grid gap-x-16 gap-y-16 lg:grid-cols-2">
+          <div>
+            <ApprovalReadinessGauge
+              score={calculateReadinessScore(selectedApp.blockingCount, selectedApp.advisoryCount)}
+              blockingCount={selectedApp.blockingCount}
+              advisoryCount={selectedApp.advisoryCount}
+            />
+            <h2 className="sr-only">Findings</h2>
+            {selectedApp.findings.length > 0 ? (
+              <div className="mt-16 space-y-14">
+                {selectedApp.findings.map((finding) => (
+                  <FindingCard key={finding.id} finding={finding} />
                 ))}
               </div>
-            </div>
-          ) : (
-            <div>
-              <button
-                onClick={() => setSelectedApp(null)}
-                className="mb-4 text-blue-600 dark:text-blue-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer text-sm"
+            ) : (
+              <p className="mt-10 text-lg">No issues in the saved findings for this sample application.</p>
+            )}
+          </div>
+
+          <div className="lg:sticky lg:top-10 lg:self-start">
+            <h2 className="text-2xl font-medium leading-tight tracking-tight">
+              {isEditing ? "Edit the letter" : "Draft letter"}
+            </h2>
+            {usedFallback && (
+              <p role="status" className="mt-3 w-fit bg-daylight px-4 py-2 text-base font-semibold text-daylight-ink">
+                Showing a saved sample result
+              </p>
+            )}
+            {isEditing ? (
+              <textarea
+                aria-label="Letter text"
+                value={draftLetter}
+                onChange={(e) => {
+                  setDraftLetter(e.target.value);
+                  letters.current.set(selectedApp.id, { text: e.target.value, usedFallback });
+                }}
+                className={`${PAPER} block h-[70svh] w-full resize-y outline-none focus:ring-4 focus:ring-daylight`}
+              />
+            ) : (
+              <p
+                aria-busy={loading}
+                className={`${PAPER} max-h-[70svh] overflow-y-auto whitespace-pre-wrap wrap-anywhere`}
               >
-                ← Back to Queue
+                {loading ? "Writing the letter…" : letterError ? "The letter didn't load." : draftLetter}
+              </p>
+            )}
+
+            {letterError && (
+              <button type="button" onClick={() => loadApplication(selectedApp)} className={TEXT_BUTTON}>
+                Try again
               </button>
+            )}
 
-              <div className="bg-card dark:bg-slate-900 p-6 rounded-xl border border-card-border dark:border-slate-800 shadow-xs mb-6 transition-colors">
-                <h2 className="text-2xl font-bold mb-1 text-municipal-blue dark:text-slate-100">{selectedApp.applicantName}</h2>
-                <p className="text-slate-500 dark:text-slate-400 text-sm mb-4 font-mono">
-                  {selectedApp.projectAddress} • Case #{selectedApp.caseNumber}
-                </p>
-
-                {/* Approval Readiness Score Gauge */}
-                <ApprovalReadinessGauge
-                  score={calculateReadinessScore(selectedApp.blockingCount, selectedApp.advisoryCount)}
-                  blockingCount={selectedApp.blockingCount}
-                  advisoryCount={selectedApp.advisoryCount}
-                />
-
-                <h3 className="font-semibold text-lg mb-3 mt-6 text-slate-900 dark:text-slate-100">
-                  Findings ({selectedApp.findings.length})
-                </h3>
-                {selectedApp.findings.length > 0 ? (
-                  <div className="space-y-3 mb-6">
-                    {selectedApp.findings.map((finding) => (
-                      <FindingCard key={finding.id} finding={finding} />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-emerald-700 dark:text-emerald-300 font-bold mb-6 bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    ✓ No issues in the saved findings for this sample application.
-                  </p>
-                )}
-
-                <h3 className="font-semibold text-lg mb-3 text-slate-900 dark:text-slate-100">Draft Correction Letter</h3>
-                {usedFallback && (
-                  <div
-                    role="status"
-                    className="mb-3 p-3.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-sm font-semibold"
+            <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2">
+              <button
+                type="button"
+                disabled={loading || letterError}
+                onClick={() => {
+                  setIsEditing(false);
+                  updateStatus(selectedApp.id, "approved", isEditing);
+                }}
+                className="h-13 cursor-pointer bg-daylight px-7 text-base font-semibold text-daylight-ink transition-colors hover:bg-foreground hover:text-background disabled:cursor-default disabled:opacity-60"
+              >
+                {isEditing ? "Mark as approved with edits" : "Mark as approved"}
+              </button>
+              {isEditing ? (
+                <button type="button" onClick={() => setIsEditing(false)} className={TEXT_BUTTON}>
+                  Stop editing
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={loading || letterError}
+                    onClick={() => {
+                      setIsEditing(true);
+                      logAuditEvent(
+                        "reviewer_edited",
+                        "Reviewer",
+                        selectedApp.caseNumber,
+                        "Reviewer opened draft correction letter for manual edits."
+                      );
+                    }}
+                    className={TEXT_BUTTON}
                   >
-                    Showing a saved sample result
-                  </div>
-                )}
-                {loading ? (
-                  <div className="p-8 text-center text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
-                    Loading sample correction letter…
-                  </div>
-                ) : isEditing ? (
-                  <textarea
-                    value={draftLetter}
-                    onChange={(e) => setDraftLetter(e.target.value)}
-                    className="w-full h-96 p-4 border border-slate-300 dark:border-slate-700 rounded-lg font-mono text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                ) : (
-                  <pre className="bg-slate-50 dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-sm whitespace-pre-wrap font-mono text-slate-800 dark:text-slate-200 leading-relaxed">
-                    {draftLetter}
-                  </pre>
-                )}
-
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {!isEditing ? (
-                    <>
-                      <button
-                        onClick={() => updateStatus(selectedApp.id, "approved", false)}
-                        className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
-                      >
-                        Mark as Approved
-                      </button>
-                      <button
-                        onClick={() => {
-                          setIsEditing(true);
-                          logAuditEvent(
-                            "reviewer_edited",
-                            "Reviewer",
-                            selectedApp.caseNumber,
-                            "Reviewer opened draft correction letter for manual edits."
-                          );
-                        }}
-                        className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
-                      >
-                        Edit Letter
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm("Reject this application?")) {
-                            updateStatus(selectedApp.id, "rejected");
-                          }
-                        }}
-                        className="px-6 py-2.5 bg-rose-600 text-white rounded-lg font-bold hover:bg-rose-700 transition-colors shadow-sm cursor-pointer"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => {
-                          setIsEditing(false);
-                          updateStatus(selectedApp.id, "approved", true);
-                        }}
-                        className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
-                      >
-                        Mark as Approved with Edits
-                      </button>
-                      <button
-                        onClick={() => setIsEditing(false)}
-                        className="px-6 py-2.5 bg-slate-400 dark:bg-slate-700 text-white rounded-lg font-bold hover:bg-slate-500 dark:hover:bg-slate-600 transition-colors shadow-sm cursor-pointer"
-                      >
-                        Cancel Edit
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
+                    Edit the letter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm("Reject this application?")) updateStatus(selectedApp.id, "rejected");
+                    }}
+                    className={TEXT_BUTTON}
+                  >
+                    Reject
+                  </button>
+                </>
+              )}
             </div>
-          )}
-        </>
-      )}
-    </div>
+            <p className="mt-3 text-base text-muted">A demo: nothing is sent or issued.</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="px-5 pt-10 sm:px-10 sm:pt-16 lg:px-14">
+      <h1 className="text-5xl font-light leading-[0.95] tracking-[-0.045em] sm:text-7xl lg:text-8xl">
+        {pendingApps.length > 0 ? `${pendingApps.length} waiting` : "All done"}
+      </h1>
+      <p className="mt-6 max-w-2xl text-lg">
+        Sample applications with saved sample findings, the most serious first.
+        {decided.length > 0 && ` This session: ${decided.join(", ")}.`}
+      </p>
+      <Choices label="Show" options={VIEWS} value={view} onChange={(id) => setView(id as View)} />
+
+      <div className="mt-12">
+        {view === "audit" && <AuditLog />}
+        {view === "jurisdiction" && <JurisdictionMemoryPanel />}
+        {view === "queue" && (
+          <ul className="space-y-2">
+            {pendingApps.map((app) => (
+              <li key={app.id}>
+                <button
+                  type="button"
+                  onClick={() => loadApplication(app)}
+                  className="group flex w-full max-w-5xl cursor-pointer flex-wrap items-baseline justify-between gap-x-10 py-4 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-3xl font-light leading-tight tracking-[-0.03em] decoration-1 underline-offset-[0.14em] group-hover:underline sm:text-4xl">
+                      {app.applicantName}
+                    </span>
+                    <span className="mt-1 block text-base text-muted">
+                      {app.projectType}, {app.projectAddress}. Case {app.caseNumber}, filed {app.submittedDate}.
+                    </span>
+                  </span>
+                  <span className={`text-lg font-medium ${app.blockingCount > 0 ? "text-alert" : "text-muted"}`}>
+                    {[
+                      app.blockingCount > 0 && `${app.blockingCount} to fix`,
+                      app.advisoryCount > 0 && `${app.advisoryCount} to consider`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "No issues"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </main>
   );
 }

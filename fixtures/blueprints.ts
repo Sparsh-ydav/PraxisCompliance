@@ -186,7 +186,7 @@ export const BLUEPRINT_ADVISORY: Blueprint = {
     side: 5.67, // ADVISORY: 0.33 ft below the 6 ft minimum — within admin waiver range
   },
   structureHeightFt: 16,
-  primaryExitDoorWidthInches: 36,
+  primaryExitDoorWidthInches: 40, // FE-104: 1000 mm (39.4 in) minimum
   hallwayWidthInches: 40,
   rooms: [
     {

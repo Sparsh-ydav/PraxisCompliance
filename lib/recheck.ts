@@ -4,6 +4,7 @@
 
 import { getBlueprintById } from "@/fixtures/blueprints";
 import { FALLBACKS } from "@/fixtures/fallbacks";
+import { calculateReadinessScore } from "@/app/components/ApprovalReadinessGauge";
 import type { ComplianceFinding, BlueprintChange } from "@/lib/schemas";
 import { rippleEffectSource, type RippleEffectResult } from "@/lib/ripple-effect";
 
@@ -65,7 +66,7 @@ export async function recheckCompliance(
 
   const blocking = finalFindings.filter((f) => f.severity === "blocking" && !f.resolved).length;
   const advisory = finalFindings.filter((f) => f.severity === "advisory" && !f.resolved).length;
-  const finalReadinessScore = Math.max(0, 100 - blocking * 20 - advisory * 5);
+  const finalReadinessScore = calculateReadinessScore(blocking, advisory);
 
   return {
     blueprintId,

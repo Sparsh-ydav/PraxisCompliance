@@ -22,7 +22,7 @@ export interface QueuedApplication {
 }
 
 // Import findings from fallbacks to reuse the same data structure
-import { FALLBACK_CLEAN, FALLBACK_BLOCKING, FALLBACK_ADVISORY } from "./fallbacks";
+import { FALLBACK_BLOCKING, FALLBACK_ADVISORY } from "./fallbacks";
 
 export const QUEUED_APPLICATIONS: QueuedApplication[] = [
   // HIGH SEVERITY (blocking issues)

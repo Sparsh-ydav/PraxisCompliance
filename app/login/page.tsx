@@ -1,159 +1,117 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import ThemeToggle from "@/app/components/ThemeToggle";
 
-type UserRole = "applicant" | "reviewer" | null;
+type UserRole = "applicant" | "reviewer";
+
+const ROLES: { id: UserRole; label: string }[] = [
+  { id: "applicant", label: "I file plans" },
+  { id: "reviewer", label: "I review them" },
+];
+
+const FIELD =
+  "mt-2 h-13 w-full border-b-2 border-beige-muted bg-beige-100/80 px-3 text-lg text-foreground outline-none focus:border-daylight";
 
 function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect");
-  const [role, setRole] = useState<UserRole>(null);
+  const redirectTo = useSearchParams().get("redirect");
+  const [role, setRole] = useState<UserRole>(redirectTo?.includes("reviewer") ? "reviewer" : "applicant");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     localStorage.setItem("crossbeam-auth", "true");
-    localStorage.setItem("crossbeam-role", role || "applicant");
+    localStorage.setItem("crossbeam-role", role);
     localStorage.setItem("crossbeam-email", email);
-
-    if (redirectTo) {
-      router.push(redirectTo);
-    } else if (role === "reviewer") {
-      router.push("/app?tab=reviewer");
-    } else {
-      router.push("/app?tab=applicant");
-    }
-  };
-
-  const handleDemoMode = () => {
-    router.push("/app");
+    router.push(redirectTo || `/app?tab=${role}`);
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-200 flex flex-col">
-      <div className="p-6 max-w-6xl w-full mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 text-xl font-bold text-municipal-blue dark:text-blue-400">
-          <span className="w-4 h-4 bg-accent rounded-sm inline-block" />
-          <span>PraxisCompliance</span>
-        </Link>
-        <ThemeToggle />
-      </div>
+    <div className="dark relative flex min-h-screen flex-col justify-between bg-background px-5 pb-8 pt-3 text-foreground sm:px-10 sm:pt-6 lg:px-14">
+      <div aria-hidden className="escape-window absolute inset-0 hidden lg:block" />
 
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-extrabold text-municipal-blue dark:text-slate-100 tracking-tight">
-              Demo Sign-In
-            </h1>
-            <p className="text-xs text-muted dark:text-slate-400 mt-2">
-              This is a demo. Any email and password works, so please don&apos;t use a real password.
-            </p>
-          </div>
+      <Link href="/" className="relative w-fit py-2 text-lg font-semibold tracking-tight">
+        PraxisCompliance
+      </Link>
 
-          <form
-            onSubmit={handleSubmit}
-            className="bg-card dark:bg-slate-900 border border-card-border dark:border-slate-800 rounded-2xl p-8 shadow-sm"
-          >
-            <div className="mb-6">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted dark:text-slate-400 mb-3">
-                Select Your Role
+      <main className="relative w-full max-w-md py-12">
+        <h1 className="text-6xl font-light leading-[0.95] tracking-[-0.045em] sm:text-7xl">Sign in</h1>
+        <p className="mt-5 text-lg">
+          This is a demo. Any email and password works, so please don&apos;t use a real password.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-9">
+          <fieldset className="flex gap-2">
+            <legend className="sr-only">Your role</legend>
+            {ROLES.map((option) => (
+              <label key={option.id} className="flex-1 cursor-pointer">
+                <input
+                  type="radio"
+                  name="role"
+                  checked={role === option.id}
+                  onChange={() => setRole(option.id)}
+                  className="peer sr-only"
+                />
+                <span className="flex h-13 items-center justify-center bg-beige-100/80 text-base font-semibold peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+                  {option.label}
+                </span>
               </label>
-              <div className="flex gap-4">
-                <button
-                  type="button"
-                  onClick={() => setRole("applicant")}
-                  className={`flex-1 p-3 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    role === "applicant"
-                      ? "border-signature-ink bg-blue-50/60 dark:bg-blue-950/60 text-signature-ink dark:text-blue-300 shadow-xs"
-                      : "border-card-border dark:border-slate-700 text-muted hover:border-slate-400"
-                  }`}
-                >
-                  Applicant / Architect
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRole("reviewer")}
-                  className={`flex-1 p-3 border-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    role === "reviewer"
-                      ? "border-signature-ink bg-blue-50/60 dark:bg-blue-950/60 text-signature-ink dark:text-blue-300 shadow-xs"
-                      : "border-card-border dark:border-slate-700 text-muted hover:border-slate-400"
-                  }`}
-                >
-                  Plans Examiner
-                </button>
-              </div>
-            </div>
+            ))}
+          </fieldset>
 
-            <div className="mb-4">
-              <label htmlFor="email" className="block text-xs font-semibold text-foreground dark:text-slate-300 mb-2">
-                Email
-              </label>
-              <input
-                type="email"
-                id="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full p-3 bg-background dark:bg-slate-950 border border-card-border dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-signature-ink"
-                required
-              />
-            </div>
+          <label className="mt-7 block text-base font-medium">
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="off"
+              className={FIELD}
+              required
+            />
+          </label>
+          <label className="mt-6 block text-base font-medium">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="off"
+              className={FIELD}
+              required
+            />
+          </label>
 
-            <div className="mb-6">
-              <label htmlFor="password" className="block text-xs font-semibold text-foreground dark:text-slate-300 mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full p-3 bg-background dark:bg-slate-950 border border-card-border dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-signature-ink"
-                required
-              />
-            </div>
-
+          <p className="mt-9 flex flex-wrap items-center gap-x-7 text-base font-semibold">
             <button
               type="submit"
-              disabled={!role}
-              className="w-full bg-signature-ink text-white p-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer text-sm"
+              className="h-13 cursor-pointer bg-daylight px-7 text-daylight-ink transition-colors hover:bg-foreground"
             >
-              Sign In to Platform
+              Sign in
             </button>
-          </form>
+            <Link href="/app" className="py-3 underline-offset-4 hover:underline">
+              Skip this and open a plan
+            </Link>
+          </p>
+        </form>
+      </main>
 
-          <div className="mt-8 text-center space-y-3">
-            <button
-              onClick={handleDemoMode}
-              className="text-xs text-signature-ink dark:text-blue-400 hover:underline font-semibold cursor-pointer"
-            >
-              &rarr; Launch Interactive Demo Mode without signing in
-            </button>
-            <div className="flex items-center justify-center gap-4 text-xs text-muted dark:text-slate-500">
-              <Link href="/privacy" className="hover:underline">Privacy</Link>
-              <span>&bull;</span>
-              <Link href="/copyright" className="hover:underline">Copyright &amp; Sources</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-6 text-center text-xs text-muted dark:text-slate-500 border-t border-card-border">
-        <p>PraxisCompliance &bull; Student prototype. Sample data only.</p>
-      </div>
+      <p className="relative flex flex-wrap gap-x-8 text-base">
+        <span className="py-2">Student prototype. Sample data only.</span>
+        <Link href="/privacy" className="py-2 hover:underline">
+          Privacy
+        </Link>
+      </p>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center text-muted">Loading PraxisCompliance...</div>}>
+    <Suspense fallback={<div className="dark min-h-screen bg-background" />}>
       <LoginForm />
     </Suspense>
   );

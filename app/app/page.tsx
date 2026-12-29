@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import type { Blueprint } from "@/fixtures/blueprints";
 import { BLUEPRINTS, getBlueprintById } from "@/fixtures/blueprints";
 import FindingCard from "@/app/components/FindingCard";
@@ -12,14 +14,35 @@ import BlueprintViewer from "@/app/components/BlueprintViewer";
 import EvidenceChain from "@/app/components/EvidenceChain";
 import JurisdictionMemoryPanel from "@/app/components/JurisdictionMemoryPanel";
 import RegulationConflictCard from "@/app/components/RegulationConflictCard";
-import ThemeToggle from "@/app/components/ThemeToggle";
 import Footer from "@/app/components/Footer";
+import { WHAT_IFS } from "@/lib/what-if";
 import { detectRegulationConflicts } from "@/lib/conflict-detector";
 import { logAuditEvent } from "@/lib/audit-trail";
 import { rippleEffectSource, type RippleEffectResult } from "@/lib/ripple-effect";
 import type { ComplianceFinding, ComplianceResult } from "@/lib/schemas";
 
 type Tab = "applicant" | "reviewer";
+
+const SIGN_IN = `/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`;
+const SIGN_IN_CHANGED = "praxis-sign-in-changed";
+
+function subscribeToSignIn(onChange: () => void) {
+  const events = ["storage", SIGN_IN_CHANGED]; // another tab, or the sign-out button here
+  events.forEach((event) => window.addEventListener(event, onChange));
+  return () => events.forEach((event) => window.removeEventListener(event, onChange));
+}
+
+/** The email of the demo sign-in, or false when signed out. */
+const readSignIn = () =>
+  localStorage.getItem("crossbeam-auth") === "true" && (localStorage.getItem("crossbeam-email") ?? "");
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "applicant", label: "Plans" },
+  { id: "reviewer", label: "Applications" },
+];
+
+// Only downloaded once someone picks a drawing.
+const BlueprintUploadMap = dynamic(() => import("@/app/components/BlueprintUploadMap"));
 
 interface BlueprintClassification {
   projectType: string;
@@ -30,27 +53,47 @@ interface BlueprintClassification {
   confidence: number;
 }
 
+/** The sample that matches a file name, for example basement-bedroom.pdf. */
+function sampleForFileName(name: string): Blueprint {
+  const lower = name.toLowerCase();
+  const has = (...words: string[]) => words.some((word) => lower.includes(word));
+  // Clear problems first, so "non-compliant" doesn't count as compliant.
+  const isBasement = has("blocking", "violation", "egress", "basement", "blueprint-b", "non-compliant", "noncompliant");
+  const isSide = has("advisory", "setback", "kitchen", "side", "blueprint-c");
+  const isClean = has("clean", "pass", "compliant", "blueprint-a");
+  const id = isBasement ? "bp-blocking" : isSide ? "bp-advisory" : isClean ? "bp-clean" : "bp-blocking";
+  return getBlueprintById(id)!;
+}
+
 interface ClassificationResponse {
   recognized: boolean;
   classification?: BlueprintClassification;
   usedFallback?: boolean;
 }
 
+const formatFileSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+const formatCheckedAt = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
+
 function AppContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const tabParam = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState<Tab>(
-    tabParam === "reviewer" ? "reviewer" : "applicant"
-  );
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  // The address says which tab is open, so links and the back button work.
+  const activeTab: Tab = searchParams.get("tab") === "reviewer" ? "reviewer" : "applicant";
+  const signedInAs = useSyncExternalStore(subscribeToSignIn, readSignIn, () => null);
   const [selectedBlueprint, setSelectedBlueprint] = useState<Blueprint | null>(null);
-  const [result, setResult] = useState<(ComplianceResult & { usedFallback?: boolean }) | null>(null);
+  const [result, setResult] = useState<(ComplianceResult & { usedFallback?: boolean; checkedAt?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  // The drawing on the map. It stays when a sample blueprint is picked for the check.
+  const [mapFile, setMapFile] = useState<File | null>(null);
+  const [uploadCount, setUploadCount] = useState(0);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const drawingRef = useRef<HTMLDivElement>(null);
+  const evidenceRef = useRef<HTMLDivElement>(null);
+  const nameGuess = useRef<AbortController | null>(null); // the running file-name request, if any
   const [classificationResponse, setClassificationResponse] = useState<ClassificationResponse | null>(null);
   const [classifying, setClassifying] = useState(false);
 
@@ -66,104 +109,70 @@ function AppContent() {
   const [highlightedElementId, setHighlightedElementId] = useState<string | null>(null);
   const [selectedFindingForGraph, setSelectedFindingForGraph] = useState<ComplianceFinding | null>(null);
   const [lastRippleResult, setLastRippleResult] = useState<RippleEffectResult | null>(null);
-  const [showJurisdictionMemory, setShowJurisdictionMemory] = useState<boolean>(false);
 
-  // Check auth state and sync tab with URL param
+  // The reviewer tab needs the demo sign-in.
+  const isSigningOut = useRef(false);
   useEffect(() => {
-    const auth = localStorage.getItem("crossbeam-auth") === "true";
-    const email = localStorage.getItem("crossbeam-email");
-    setIsLoggedIn(auth);
-    setUserEmail(email);
+    if (activeTab === "applicant") isSigningOut.current = false;
+    else if (signedInAs === false && !isSigningOut.current) router.replace(SIGN_IN);
+  }, [activeTab, signedInAs, router]);
 
-    if (tabParam === "reviewer") {
-      if (!auth) {
-        router.replace(`/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`);
-      } else {
-        setActiveTab("reviewer");
-      }
-    } else if (tabParam === "applicant") {
-      setActiveTab("applicant");
-    }
-  }, [tabParam, router]);
+  const handleTabChange = (tab: Tab) => router.replace(`/app?tab=${tab}`, { scroll: false });
 
-  const handleTabChange = (tab: Tab) => {
-    if (tab === "reviewer") {
-      const auth = localStorage.getItem("crossbeam-auth") === "true";
-      if (!auth) {
-        router.push(`/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`);
-        return;
-      }
-    }
-    setActiveTab(tab);
-    router.replace(`/app?tab=${tab}`, { scroll: false });
-  };
+  // A file dropped next to the box must not open in the browser and leave the app.
+  useEffect(() => {
+    const keepPage = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", keepPage);
+    window.addEventListener("drop", keepPage);
+    return () => {
+      window.removeEventListener("dragover", keepPage);
+      window.removeEventListener("drop", keepPage);
+    };
+  }, []);
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setSelectedBlueprint(null);
-      setClassificationResponse(null);
+  const handleFile = async (file: File) => {
+    nameGuess.current?.abort(); // a late reply must not describe the wrong file
+    const controller = new AbortController();
+    nameGuess.current = controller;
+    const { signal } = controller;
 
-      // Generate preview based on file type
-      if (file.type.startsWith("image/")) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setFilePreview(e.target?.result as string);
-        };
-        reader.readAsDataURL(file);
-      } else if (file.type === "application/pdf") {
-        setFilePreview("pdf");
-      } else {
-        setFilePreview("file");
-      }
+    setMapFile(file);
+    setUploadCount((n) => n + 1);
+    setClassificationResponse(null);
+    setClassifying(true);
 
-      // Call blueprint classifier API
-      setClassifying(true);
-      const formData = new FormData();
-      formData.append("file", file);
-
-      try {
-        const res = await fetch("/api/blueprint-classifier", {
-          method: "POST",
-          body: formData,
-        });
-        const data: ClassificationResponse = await res.json();
-        setClassificationResponse(data);
-      } catch (err) {
-        console.error("Classification failed:", err);
-        setClassificationResponse({ recognized: false });
-      } finally {
-        setClassifying(false);
-      }
+    try {
+      // Only the file's details are sent here. BlueprintUploadMap handles the drawing itself.
+      const res = await fetch("/api/blueprint-classifier", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
+        signal,
+      });
+      const data: ClassificationResponse = await res.json();
+      if (signal.aborted) return;
+      setClassificationResponse(data);
+      if (data.recognized) setSelectedBlueprint(sampleForFileName(file.name));
+    } catch (err) {
+      if (signal.aborted) return;
+      console.error("Classification failed:", err);
+      setClassificationResponse({ recognized: false });
+    } finally {
+      if (!signal.aborted) setClassifying(false);
     }
   };
 
   async function checkCompliance() {
+    if (!selectedBlueprint) return;
+    const blueprintId = selectedBlueprint.id;
     setLoading(true);
+    setCheckError(null);
     setResult(null);
     setHighlightedElementId(null);
     setSelectedFindingForGraph(null);
     setLastRippleResult(null);
-
-    let blueprintId: string;
-
-    if (uploadedFile) {
-      const fileName = uploadedFile.name.toLowerCase();
-      if (fileName.includes("clean") || fileName.includes("pass")) {
-        blueprintId = "bp-clean";
-      } else if (fileName.includes("advisory") || fileName.includes("setback")) {
-        blueprintId = "bp-advisory";
-      } else {
-        blueprintId = "bp-blocking";
-      }
-    } else if (selectedBlueprint) {
-      blueprintId = selectedBlueprint.id;
-    } else {
-      alert("Please upload a file or select an example blueprint");
-      setLoading(false);
-      return;
-    }
 
     try {
       const res = await fetch("/api/compliance-check", {
@@ -172,6 +181,7 @@ function AppContent() {
         body: JSON.stringify({ blueprintId }),
       });
 
+      if (!res.ok) throw new Error(`The check answered ${res.status}`);
       const data = await res.json();
       setResult(data);
       setInitialFindings(data.findings || []);
@@ -183,28 +193,31 @@ function AppContent() {
       const advisoryCount = (data.findings || []).filter((f: ComplianceFinding) => f.severity === "advisory").length;
       setCurrentScore(calculateReadinessScore(blockingCount, advisoryCount));
 
+      const exactCount = (data.findings || []).filter((f: ComplianceFinding) => f.checkedInCode).length;
+
       logAuditEvent(
         "compliance_check_run",
         "Applicant",
         blueprintId,
-        `${data.usedFallback === false ? "Ran an AI compliance check on" : "Showed a saved sample result for"} ${blueprintId}: ${data.findings?.length || 0} findings.`
+        `${data.checkedAt ? `Showed an AI result (checked ${formatCheckedAt(data.checkedAt)}) for` : "Showed a saved sample result for"} ${blueprintId}: ${data.findings?.length || 0} findings, ${exactCount} of them from exact checks in code.`
       );
     } catch (err) {
       console.error("Compliance check failed:", err);
-      alert("Error checking compliance");
+      setCheckError("The check didn't work. Try again.");
     } finally {
       setLoading(false);
     }
   }
 
   // Ripple effect simulation handler: calls swappable RippleEffectSource provider abstraction
-  async function handleMoveWindowEast() {
-    if (!result) return;
+  async function handleWhatIf() {
+    const whatIf = result && WHAT_IFS[result.blueprintId];
+    if (!whatIf) return;
     setIsRechecking(true);
 
     try {
       // Calls the generalized provider abstraction
-      const rippleRes = await rippleEffectSource.runMoveWindowEast(result.blueprintId, 300);
+      const rippleRes = await rippleEffectSource.runSimulatedChange(result.blueprintId, whatIf.change, result.findings);
       setLastRippleResult(rippleRes);
 
       // Update findings: mark resolved findings, append newly surfaced findings
@@ -224,7 +237,11 @@ function AppContent() {
       setPreviousScore(currentScore);
       setCurrentScore(rippleRes.updatedReadinessScore);
       setHasAppliedRipple(true);
-      const simulationNote = `Simulated moving window W2 300 mm east, same size. Saved sample findings resolved: ${rippleRes.resolvedFindingIds.length}. New findings: ${rippleRes.newFindings.map((f) => f.issue).join("; ") || "none"}.`;
+      const effects = [
+        rippleRes.resolvedFindingIds.length > 0 && "The side setback problem goes away.",
+        rippleRes.newFindings.length > 0 && `New: ${rippleRes.newFindings.map((f) => f.issue).join("; ")}.`,
+      ].filter(Boolean);
+      const simulationNote = `${whatIf.summary} ${effects.join(" ") || "Nothing else changes."}`;
       setScoreStatusNote(simulationNote);
 
       logAuditEvent(
@@ -235,7 +252,7 @@ function AppContent() {
       );
     } catch (err) {
       console.error("Ripple effect recheck failed:", err);
-      alert("Error running ripple effect recheck");
+      setScoreStatusNote("The simulation didn't work. Try again.");
     } finally {
       setIsRechecking(false);
     }
@@ -265,439 +282,326 @@ function AppContent() {
   }
 
   const handleSignOut = () => {
-    localStorage.removeItem("crossbeam-auth");
-    localStorage.removeItem("crossbeam-role");
-    localStorage.removeItem("crossbeam-email");
-    setIsLoggedIn(false);
-    setUserEmail(null);
-    setShowProfileMenu(false);
-    setActiveTab("applicant");
-    router.replace("/app?tab=applicant");
+    isSigningOut.current = activeTab === "reviewer"; // go back to the plans, not to the sign-in page
+    for (const key of ["crossbeam-auth", "crossbeam-role", "crossbeam-email"]) localStorage.removeItem(key);
+    window.dispatchEvent(new Event(SIGN_IN_CHANGED));
+    handleTabChange("applicant");
   };
 
-  const canCheckCompliance =
-    selectedBlueprint !== null ||
-    (uploadedFile !== null && classificationResponse?.recognized === true);
-
-  // Active blueprint for spatial rendering
-  const activeBlueprint =
-    selectedBlueprint || (result ? getBlueprintById(result.blueprintId) : null);
-
-  const conflicts = detectRegulationConflicts(activeBlueprint || undefined);
+  const resultBlueprint = result && getBlueprintById(result.blueprintId);
+  const open = (severity: ComplianceFinding["severity"]) =>
+    result?.findings.filter((finding) => finding.severity === severity && !finding.resolved).length ?? 0;
+  const whatIf = result ? WHAT_IFS[result.blueprintId] : undefined;
+  const conflicts = detectRegulationConflicts(resultBlueprint || undefined);
+  const guess = classificationResponse?.recognized ? classificationResponse.classification : undefined;
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-200 flex flex-col justify-between">
+    <div className="flex min-h-screen flex-col justify-between">
       <div>
-        {/* Top Navigation */}
-        <header className="bg-card/90 dark:bg-slate-900/90 border-b border-card-border dark:border-slate-800 sticky top-0 z-30 shadow-xs backdrop-blur-md">
-          <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-            <div className="flex items-center gap-6">
-              <Link href="/" className="font-extrabold text-xl tracking-tight text-municipal-blue dark:text-blue-400 flex items-center gap-2">
-                <span className="w-4 h-4 bg-accent rounded-sm inline-block shadow-xs" />
-                PraxisCompliance
-              </Link>
-
-              <nav className="flex items-center gap-1 bg-beige-100 dark:bg-slate-800 p-1 rounded-lg border border-card-border dark:border-slate-700">
-                <button
-                  onClick={() => handleTabChange("applicant")}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === "applicant"
-                      ? "bg-card dark:bg-slate-700 text-municipal-blue dark:text-white shadow-xs"
-                      : "text-muted dark:text-slate-400 hover:text-foreground dark:hover:text-slate-200"
-                  }`}
-                >
-                  Applicant Check
-                </button>
-                <button
-                  onClick={() => handleTabChange("reviewer")}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === "reviewer"
-                      ? "bg-card dark:bg-slate-700 text-municipal-blue dark:text-white shadow-xs"
-                      : "text-muted dark:text-slate-400 hover:text-foreground dark:hover:text-slate-200"
-                  }`}
-                >
-                  <span>Reviewer Dashboard</span>
-                  {!isLoggedIn && <span className="text-[10px] opacity-60">🔒</span>}
-                </button>
-              </nav>
-            </div>
-
-          <div className="flex items-center gap-3">
-            {/* Dark / Light Mode Switch */}
-            <ThemeToggle />
-
-            <button
-              onClick={() => setShowJurisdictionMemory(!showJurisdictionMemory)}
-              className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <span>🏛️</span>
-              <span className="hidden sm:inline">Jurisdiction Memory</span>
-            </button>
-
-            {isLoggedIn ? (
-              <div className="relative">
-                <button
-                  onClick={() => setShowProfileMenu(!showProfileMenu)}
-                  className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer shadow-xs"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                  <span className="max-w-[140px] truncate">{userEmail}</span>
-                  <span className="text-[10px] text-slate-400">▼</span>
-                </button>
-
-                {showProfileMenu && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl py-1 z-50">
-                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-                      Signed in as <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate">{userEmail}</span>
-                    </div>
-                    <button
-                      onClick={handleSignOut}
-                      className="w-full text-left px-3 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium cursor-pointer"
-                    >
-                      Sign Out
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
+        <header className="flex flex-wrap items-center justify-between gap-x-10 gap-y-1 px-5 pt-3 text-base sm:px-10 sm:pt-6 lg:px-14">
+          <Link href="/" className="py-2 text-lg font-semibold tracking-tight">
+            PraxisCompliance
+          </Link>
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7">
+            {TABS.map((tab) => (
               <button
-                onClick={() => router.push(`/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`)}
-                className="text-xs font-semibold bg-municipal-blue dark:bg-blue-600 text-white px-3.5 py-1.5 rounded-lg hover:bg-blue-900 dark:hover:bg-blue-500 transition-colors cursor-pointer shadow-xs"
+                key={tab.id}
+                type="button"
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                onClick={() => handleTabChange(tab.id)}
+                className={`min-h-11 cursor-pointer decoration-accent decoration-2 underline-offset-[0.4em] ${
+                  activeTab === tab.id ? "font-semibold underline" : "text-muted hover:text-foreground"
+                }`}
               >
-                Sign In
+                {tab.label}
               </button>
+            ))}
+            {signedInAs === null ? null : signedInAs !== false ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title={signedInAs ? `Signed in as ${signedInAs}` : undefined}
+                className="min-h-11 cursor-pointer text-muted hover:text-foreground"
+              >
+                Sign out
+              </button>
+            ) : (
+              <Link href={SIGN_IN} className="py-2.5 text-muted hover:text-foreground">
+                Sign in
+              </Link>
             )}
-          </div>
-        </div>
-      </header>
+          </nav>
+        </header>
 
-      {/* Jurisdiction Memory Modal / Banner (Toggleable) */}
-      {showJurisdictionMemory && (
-        <div className="max-w-6xl mx-auto px-4 pt-4">
-          <div className="relative">
-            <JurisdictionMemoryPanel />
-            <button
-              onClick={() => setShowJurisdictionMemory(false)}
-              className="absolute top-7 right-7 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer font-bold bg-white dark:bg-slate-800 px-2 py-1 rounded border border-slate-200 dark:border-slate-700"
-            >
-              ✕ Close
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Tab Routing */}
-      {activeTab === "applicant" ? (
-        <div className="p-4 md:p-8 max-w-6xl mx-auto">
-          <section className="bg-card dark:bg-slate-900 p-6 rounded-xl border border-card-border dark:border-slate-800 shadow-xs mb-6 transition-colors">
-            <h1 className="text-2xl md:text-3xl font-extrabold text-municipal-blue dark:text-slate-100 mb-1">
-              Applicant Compliance Pre-Check
+        {/* Hidden instead of removed, so an uploaded map is still there when you come back. */}
+        <main hidden={activeTab !== "applicant"} className="px-5 sm:px-10 lg:px-14">
+          <section className="pt-10 sm:pt-16">
+            <h1 className="text-5xl font-light leading-[0.95] tracking-[-0.045em] sm:text-7xl lg:text-8xl">
+              {mapFile ? "Your floor plan" : "Open a floor plan"}
             </h1>
-            <p className="text-sm text-muted dark:text-slate-400 mb-6">
-              Pick a sample blueprint to check against sample NBC 2016 clauses.
-            </p>
 
-            {/* File Upload Zone */}
-            <div className="border-2 border-dashed border-card-border dark:border-slate-700 rounded-xl p-6 text-center hover:border-slate-400 dark:hover:border-slate-500 transition-colors bg-beige-50/50 dark:bg-slate-850/40">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingFile(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDraggingFile(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingFile(false);
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+              }}
+            >
               <input
                 type="file"
                 accept=".pdf,image/png,image/jpeg,image/webp"
-                onChange={handleFileUpload}
-                className="hidden"
-                id="blueprint-upload"
-              />
-              <label htmlFor="blueprint-upload" className="cursor-pointer block">
-                <div className="text-3xl mb-2">📁</div>
-                <p className="text-sm font-semibold text-foreground dark:text-slate-200">
-                  Click to choose a file (PDF, PNG, JPG)
-                </p>
-                <p className="text-xs text-muted dark:text-slate-400 mt-1">
-                  Your drawing is not analyzed. The file is sent to the server, but only its name, type and size are used. The name picks which sample blueprint is checked, for example clean-addition.pdf, basement-bedroom.pdf or setback-kitchen.pdf.
-                </p>
-              </label>
-
-              {uploadedFile && (
-                <div className="mt-4 p-3 bg-card dark:bg-slate-800 rounded-lg border border-card-border dark:border-slate-700 text-xs inline-flex items-center gap-2 font-mono">
-                  <span>📄 {uploadedFile.name}</span>
-                  <span className="text-muted dark:text-slate-500">({(uploadedFile.size / 1024).toFixed(1)} KB)</span>
-                </div>
-              )}
-            </div>
-
-            {/* Classification Response Card */}
-            {classifying && (
-              <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                <svg className="animate-spin h-4 w-4 text-blue-600 dark:text-blue-400" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                Guessing the project type from the file name…
-              </div>
-            )}
-
-            {classificationResponse?.recognized === true && classificationResponse.classification && (
-              <div className="mt-4 p-4 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg text-xs">
-                <div className="font-bold text-blue-950 dark:text-blue-200 mb-1 flex items-center justify-between">
-                  <span>Guess from the file name: {classificationResponse.classification.projectType}</span>
-                </div>
-                <p className="text-blue-900/80 dark:text-blue-300/80">
-                  Guessed rooms: {classificationResponse.classification.detectedRooms.join(", ") || "none"} • Guessed scope: {classificationResponse.classification.scope}
-                </p>
-              </div>
-            )}
-
-            {classificationResponse && classificationResponse.recognized !== true && (
-              <div role="status" className="mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-600 dark:text-slate-400">
-                File name not recognized. Choose a sample blueprint below instead.
-              </div>
-            )}
-
-            {/* Example Selector */}
-            <div className="mt-6 border-t border-slate-100 dark:border-slate-800 pt-4">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2 font-mono">
-                Or choose a sample blueprint
-              </label>
-              <select
-                value={selectedBlueprint?.id || ""}
                 onChange={(e) => {
-                  const bp = BLUEPRINTS.find((b) => b.id === e.target.value);
-                  setSelectedBlueprint(bp || null);
-                  setUploadedFile(null);
-                  setFilePreview(null);
-                  setClassificationResponse(null);
+                  const file = e.target.files?.[0];
+                  e.target.value = ""; // so the same file can be picked again
+                  if (file) handleFile(file);
                 }}
-                className="w-full p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">-- Choose a sample blueprint --</option>
-                {BLUEPRINTS.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
+                className="peer sr-only"
+                id="blueprint-upload"
+                aria-describedby="upload-privacy"
+              />
+              {mapFile ? (
+                <label
+                  htmlFor="blueprint-upload"
+                  className="mt-4 flex min-h-11 w-fit max-w-full cursor-pointer flex-wrap items-center gap-x-6 text-base peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent"
+                >
+                  <span className="max-w-full truncate text-muted">
+                    {mapFile.name}, {formatFileSize(mapFile.size)}
+                  </span>
+                  <span className="font-semibold text-accent underline-offset-4 hover:underline">
+                    {isDraggingFile ? "Drop it here" : "Choose another plan"}
+                  </span>
+                </label>
+              ) : (
+                <label
+                  htmlFor="blueprint-upload"
+                  className={`daylit-opening -mr-5 mt-8 flex h-[52svh] max-h-144 min-h-80 cursor-pointer flex-col p-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent sm:-mr-10 sm:mt-12 sm:p-10 lg:-mr-14 ${
+                    isDraggingFile ? "is-lit" : ""
+                  }`}
+                >
+                  <span className="max-w-xl text-3xl font-medium leading-tight tracking-tight sm:text-4xl">
+                    {isDraggingFile ? "Let go to open it." : "Drop a plan here, or choose a file."}
+                  </span>
+                  <span className="mt-3 text-base">PDF, PNG, JPG or WebP. AI finds the rooms, doors and windows.</span>
+                </label>
+              )}
+              <p id="upload-privacy" className="mt-5 max-w-2xl text-base text-muted">
+                An image of your drawing is sent to Google Gemini. Google can use it to improve its products, and people
+                may see it, so don&apos;t upload a private drawing.{" "}
+                <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+                  Privacy details
+                </Link>
+              </p>
             </div>
 
-            <button
-              onClick={checkCompliance}
-              disabled={loading || !canCheckCompliance}
-              className="mt-4 w-full bg-accent text-white p-3 rounded-lg font-bold hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:cursor-not-allowed shadow transition-colors cursor-pointer"
-            >
-              {loading ? "Checking…" : "Check Compliance"}
-            </button>
+            {mapFile && <BlueprintUploadMap key={uploadCount} file={mapFile} />}
           </section>
 
-          {/* Results Section */}
-          {result && activeBlueprint && (
-            <section className="mt-8 space-y-6">
-              {/* Header with status */}
-              <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Findings &amp; Readiness</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sample blueprint: <span className="font-semibold text-slate-700 dark:text-slate-300">{activeBlueprint.label}</span>
-                  </p>
-                </div>
-                {hasAppliedRipple && (
-                  <span className="text-xs bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse font-mono">
-                    <span>⚡</span>
-                    <span>Simulated Change Applied</span>
-                  </span>
-                )}
-              </div>
+          <section id="check" className="scroll-mt-8 pt-28 sm:pt-40">
+            <h2 className="text-5xl font-light leading-[0.95] tracking-[-0.045em] sm:text-7xl lg:text-8xl">
+              Check a sample plan
+            </h2>
+            <p className="mt-6 max-w-2xl text-lg">
+              Three made-up plans, checked against sample NBC 2016 clauses. This does not check the drawing you uploaded.
+            </p>
 
-              {result.usedFallback === true && (
-                <div
-                  role="status"
-                  className="p-3.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl text-sm font-semibold"
-                >
-                  Showing a saved sample result
-                </div>
-              )}
-
-              {/* Approval Readiness Score Gauge */}
-              {(() => {
-                const unresolvedBlocking = result.findings.filter((f) => f.severity === "blocking" && !f.resolved).length;
-                const unresolvedAdvisory = result.findings.filter((f) => f.severity === "advisory" && !f.resolved).length;
-                const activeScore = currentScore ?? calculateReadinessScore(unresolvedBlocking, unresolvedAdvisory);
-
+            <fieldset className="mt-10 space-y-1">
+              <legend className="sr-only">Sample plan</legend>
+              {BLUEPRINTS.map((blueprint) => {
+                const [name, project] = blueprint.label.split(" — ");
+                const isChosen = selectedBlueprint?.id === blueprint.id;
                 return (
+                  <label key={blueprint.id} className="block w-fit cursor-pointer">
+                    <input
+                      type="radio"
+                      name="sample-plan"
+                      checked={isChosen}
+                      onChange={() => {
+                        setSelectedBlueprint(blueprint);
+                        setClassificationResponse(null);
+                        nameGuess.current?.abort();
+                        setClassifying(false);
+                      }}
+                      className="peer sr-only"
+                    />
+                    <span
+                      className={`flex min-h-13 flex-wrap items-baseline gap-x-4 px-4 py-2 -ml-4 text-2xl leading-tight tracking-tight peer-focus-visible:outline-2 peer-focus-visible:outline-accent sm:text-3xl ${
+                        isChosen ? "bg-daylight text-daylight-ink" : "hover:text-accent"
+                      }`}
+                    >
+                      <span className="font-medium">{project}</span>
+                      <span className={`text-base tracking-normal ${isChosen ? "" : "text-muted"}`}>{name}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <p role="status" className="mt-4 max-w-2xl text-base text-muted empty:hidden">
+              {classifying && "Seeing whether your file name matches a sample…"}
+              {guess && `Picked from your file name, which suggests a ${guess.projectType.toLowerCase()}.`}
+            </p>
+
+            <button
+              type="button"
+              onClick={checkCompliance}
+              disabled={loading || isRechecking || !selectedBlueprint}
+              className="mt-8 h-13 cursor-pointer bg-daylight px-7 text-base font-semibold text-daylight-ink transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:bg-beige-100 disabled:text-muted"
+            >
+              {loading ? "Checking…" : selectedBlueprint ? "Check this plan" : "Choose a plan to check"}
+            </button>
+            {checkError && (
+              <p role="alert" className="mt-4 text-base text-alert">
+                {checkError}
+              </p>
+            )}
+          </section>
+
+          {result && resultBlueprint && (
+            <section aria-label="Results" className="pt-20 sm:pt-28">
+              {/* On wide screens the drawing stays beside the findings while you read them. */}
+              <div className="grid items-start gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+                <div>
                   <ApprovalReadinessGauge
-                    score={activeScore}
-                    blockingCount={unresolvedBlocking}
-                    advisoryCount={unresolvedAdvisory}
+                    score={currentScore ?? calculateReadinessScore(open("blocking"), open("advisory"))}
+                    blockingCount={open("blocking")}
+                    advisoryCount={open("advisory")}
                     previousScore={previousScore}
                     statusNote={scoreStatusNote}
                   />
-                );
-              })()}
-
-              {/* Phase 7: Regulation Conflict Detector Card */}
-              {conflicts.map((c) => (
-                <RegulationConflictCard key={c.id} conflict={c} />
-              ))}
-
-              {/* Phase 2: Visual Evidence Layer (Spatial Blueprint Viewer) */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 uppercase tracking-wide flex items-center gap-2 font-mono">
-                    <span>🗺️</span>
-                    <span>Interactive Visual Evidence Layer</span>
-                  </h3>
-                  {highlightedElementId && (
-                    <button
-                      onClick={() => setHighlightedElementId(null)}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
-                    >
-                      Clear Selection
-                    </button>
+                  <p className="mt-6 max-w-md text-base text-muted">
+                    {resultBlueprint.label}.{" "}
+                    {result.checkedAt && (
+                      <>
+                        AI result checked on{" "}
+                        <time dateTime={result.checkedAt}>{formatCheckedAt(result.checkedAt)}</time>.
+                      </>
+                    )}
+                  </p>
+                  {result.usedFallback === true && (
+                    <p role="status" className="mt-4 w-fit bg-daylight px-4 py-2 text-base font-semibold text-daylight-ink">
+                      Showing a saved sample result
+                    </p>
                   )}
                 </div>
 
-                <BlueprintViewer
-                  blueprint={activeBlueprint}
-                  highlightedElementId={highlightedElementId}
-                  onElementClick={(id) => setHighlightedElementId(id)}
-                  isMoved={hasAppliedRipple}
-                  isRechecking={isRechecking}
-                />
-              </div>
-
-              {/* Phase 1: Generalized Ripple Engine Demo Action Card (Basement Bedroom Conversion) */}
-              {result.blueprintId === "bp-blocking" && (
-                <div className="p-5 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-900 rounded-xl shadow-xs">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">⚡</span>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                      The Ripple Engine — Window Move Simulation
-                    </h3>
+                <aside
+                  aria-label="Drawing and evidence"
+                  className="space-y-10 lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100svh-4rem)] lg:overflow-y-auto"
+                >
+                  <div ref={drawingRef}>
+                    <BlueprintViewer
+                      blueprint={resultBlueprint}
+                      highlightedElementId={highlightedElementId}
+                      onElementClick={setHighlightedElementId}
+                      change={hasAppliedRipple ? whatIf?.drawing : undefined}
+                      isRechecking={isRechecking}
+                    />
                   </div>
-                  <p className="mb-4 text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                    Simulate moving window W2 300 mm east. Its size does not change, so the egress findings stay open, and a side setback finding appears because it is closer to the east lot boundary.
-                    The simulation uses fixed rules and the saved sample findings, not the AI, so the score after it always comes from the saved sample.
-                  </p>
 
-                  <div className="flex items-center gap-3 flex-wrap">
-                    {!hasAppliedRipple ? (
+                  {whatIf && (
+                    <div className="max-w-xl text-base">
+                      <p>{whatIf.question}</p>
+                      <p className="mt-1 text-muted">
+                        Fixed rules judge the change, not the AI. The score updates from the findings shown here.
+                      </p>
                       <button
+                        type="button"
                         id="move-window-btn"
-                        onClick={handleMoveWindowEast}
+                        onClick={hasAppliedRipple ? handleResetRipple : handleWhatIf}
                         disabled={isRechecking}
-                        className="px-4 py-2.5 bg-blue-600 text-white rounded-lg font-bold text-sm hover:bg-blue-700 disabled:bg-slate-400 dark:disabled:bg-slate-700 disabled:cursor-not-allowed shadow transition-colors flex items-center gap-2 cursor-pointer"
+                        className="min-h-11 cursor-pointer font-semibold text-accent underline-offset-4 hover:underline disabled:opacity-60"
                       >
-                        {isRechecking ? (
-                          <>
-                            <svg className="animate-spin -ml-1 mr-1 h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                            Running simulation…
-                          </>
-                        ) : (
-                          "Simulate: Move Window W2 +300mm East"
-                        )}
+                        {isRechecking ? "Trying it…" : hasAppliedRipple ? whatIf.undo : whatIf.action}
                       </button>
-                    ) : (
-                      <div className="flex items-center gap-3">
-                        <span className="px-3 py-1.5 text-xs font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 rounded-lg">
-                          Window Moved +300mm East ({lastRippleResult?.resolvedFindingIds.length ?? 0} resolved, {lastRippleResult?.newFindings.length ?? 0} new)
-                        </span>
-                        <button
-                          onClick={handleResetRipple}
-                          className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                        >
-                          Reset Baseline
-                        </button>
-                      </div>
+                    </div>
+                  )}
+
+                  <div ref={evidenceRef}>
+                    {(selectedFindingForGraph || lastRippleResult) && (
+                      <EvidenceChain
+                        key={selectedFindingForGraph?.id ?? "move"}
+                        finding={selectedFindingForGraph}
+                        rippleResult={lastRippleResult}
+                        blueprint={resultBlueprint}
+                        onClose={() => setSelectedFindingForGraph(null)}
+                      />
                     )}
                   </div>
+                </aside>
+
+                <div className="lg:col-start-1">
+                  <h3 className="sr-only">Findings</h3>
+                  {result.findings.length === 0 ? (
+                    <p className="text-2xl font-medium leading-tight tracking-tight">No findings in this check.</p>
+                  ) : (
+                    <div className="space-y-14">
+                      {result.findings.map((finding) => (
+                        <FindingCard
+                          key={finding.id}
+                          finding={finding}
+                          isSelected={Boolean(finding.elementId) && highlightedElementId === finding.elementId}
+                          hasVisualEvidence={resultBlueprint.spatialMetadata?.elements.some(
+                            (element) => element.elementId === finding.elementId
+                          )}
+                          onSelect={() => {
+                            setHighlightedElementId(finding.elementId || null);
+                            drawingRef.current?.scrollIntoView({ block: "nearest" });
+                          }}
+                          onViewEvidenceChain={() => {
+                            flushSync(() => setSelectedFindingForGraph(finding));
+                            evidenceRef.current?.scrollIntoView({ block: "nearest" });
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-14 max-w-2xl text-base text-muted">{result.governanceNote}</p>
+
+                  <details className="mt-10 max-w-2xl">
+                    <summary className="text-lg font-medium underline-offset-4 hover:underline">
+                      How the AI got there
+                    </summary>
+                    <p className="mt-2 whitespace-pre-wrap pl-5 text-base leading-relaxed">{result.agentReasoning}</p>
+                  </details>
+                  {conflicts.length > 0 && (
+                    <div className="mt-10 space-y-3">
+                      <p className="max-w-2xl text-base text-muted">
+                        Hand-written sample conflicts, where two clauses pull in different directions:
+                      </p>
+                      {conflicts.map((conflict) => (
+                        <RegulationConflictCard key={conflict.id} conflict={conflict} />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-
-              {/* Phase 3: Evidence Graph & Change Impact Graph (Expandable) */}
-              {(selectedFindingForGraph || lastRippleResult) && (
-                <EvidenceChain
-                  finding={selectedFindingForGraph}
-                  rippleResult={lastRippleResult}
-                  blueprint={activeBlueprint}
-                  onClose={() => setSelectedFindingForGraph(null)}
-                />
-              )}
-
-              {/* Governance Note */}
-              <div className="p-3.5 bg-slate-100/90 dark:bg-slate-900 rounded-xl text-xs italic text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
-                {result.governanceNote}
-              </div>
-
-              {/* Structured Findings List */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 uppercase tracking-wide font-mono">
-                    Compliance Findings ({result.findings.length})
-                  </h3>
-                  <span className="text-xs text-slate-400 dark:text-slate-500">Click any card to highlight element</span>
-                </div>
-
-                {result.findings.map((f) => {
-                  const hasElementInBlueprint = f.elementId
-                    ? activeBlueprint.spatialMetadata?.elements.some((e) => e.elementId === f.elementId) ?? false
-                    : false;
-
-                  return (
-                    <FindingCard
-                      key={f.id}
-                      finding={f}
-                      isSelected={highlightedElementId === f.elementId && Boolean(f.elementId)}
-                      hasVisualEvidence={hasElementInBlueprint}
-                      onSelect={() => {
-                        setHighlightedElementId(f.elementId || null);
-                        setSelectedFindingForGraph(f);
-                      }}
-                      onViewEvidenceChain={() => setSelectedFindingForGraph(f)}
-                    />
-                  );
-                })}
-
-                {result.findings.length === 0 && (
-                  <div className="p-5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold rounded-xl flex items-center gap-2">
-                    <span className="text-xl">✓</span>
-                    <span>No findings in this check.</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Agent Pipeline Reasoning */}
-              <div className="mt-8 p-4 bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 overflow-auto">
-                <p className="font-semibold mb-2 text-slate-800 dark:text-slate-200 font-mono">Reasoning:</p>
-                <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed">
-                  {result.agentReasoning}
-                </pre>
               </div>
             </section>
           )}
-        </div>
-      ) : !isLoggedIn ? (
-        <div className="p-8 max-w-lg mx-auto py-20">
-          <div className="bg-card dark:bg-slate-900 p-8 border border-card-border dark:border-slate-800 rounded-2xl shadow-sm text-center">
-            <div className="w-12 h-12 rounded-full bg-beige-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4 text-2xl">
-              🔒
+
+          <details className="pt-28 sm:pt-40">
+            <summary className="w-fit cursor-pointer text-2xl font-medium tracking-tight underline-offset-4 hover:underline">
+              Sample reviewer patterns
+            </summary>
+            <div className="mt-6">
+              <JurisdictionMemoryPanel />
             </div>
-            <h2 className="text-2xl font-bold text-municipal-blue dark:text-slate-100 mb-2">
-              Reviewer Sign-In Required
-            </h2>
-            <p className="text-sm text-muted dark:text-slate-400 mb-6 leading-relaxed">
-              This is a demo sign-in: any email and password will work. The applications and correction letters in the Reviewer Dashboard are samples.
-            </p>
-            <button
-              onClick={() => router.push(`/login?redirect=${encodeURIComponent("/app?tab=reviewer")}`)}
-              className="w-full bg-signature-ink text-white py-3 px-4 rounded-lg font-bold hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
-            >
-              Sign In as Reviewer
-            </button>
+          </details>
+        </main>
+
+        {/* Also hidden instead of removed, so the reviewer's decisions last for the session. */}
+        {signedInAs !== null && signedInAs !== false && (
+          <div hidden={activeTab !== "reviewer"}>
+            <ReviewerDashboard />
           </div>
-        </div>
-      ) : (
-        <ReviewerDashboard />
-      )}
+        )}
       </div>
       <Footer />
     </div>
@@ -706,7 +610,7 @@ function AppContent() {
 
 export default function AppPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-slate-500 font-medium">Loading PraxisCompliance…</div>}>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <AppContent />
     </Suspense>
   );

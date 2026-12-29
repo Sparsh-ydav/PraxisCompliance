@@ -60,8 +60,7 @@ export function buildEvidenceGraph(
   nodes.push({
     id: finding.id,
     type: "finding",
-    label: finding.issue.length > 50 ? `${finding.issue.slice(0, 48)}…` : finding.issue,
-    subtitle: `ID: ${finding.id}`,
+    label: finding.issue,
     badge: finding.severity.toUpperCase(),
     severity: finding.resolved ? "resolved" : finding.severity,
   });
@@ -77,7 +76,7 @@ export function buildEvidenceGraph(
       id: `elem-${finding.elementId}`,
       type: "blueprintElement",
       label: elementLabel,
-      subtitle: finding.evidence || `Spatial Element ID: ${finding.elementId}`,
+      subtitle: finding.evidence,
       badge: "BLUEPRINT ELEMENT",
       severity: "neutral",
     });
@@ -98,7 +97,7 @@ export function buildEvidenceGraph(
     id: `clause-${clauseId}`,
     type: "regulationClause",
     label: clauseTitle,
-    subtitle: clause?.text ? `${clause.text.slice(0, 75)}…` : finding.clauseCitation,
+    subtitle: clause?.text ?? finding.clauseCitation,
     badge: `CLAUSE ${clauseId}`,
     severity: "neutral",
   });
@@ -157,8 +156,7 @@ export function buildChangeImpactGraph(
   nodes.push({
     id: changeId,
     type: "proposedChange",
-    label: `Simulated: Modify ${change.elementId} ${change.property}`,
-    subtitle: `Delta: ${change.delta > 0 ? `+${change.delta}` : change.delta}${change.unit}`,
+    label: `${change.elementId} changes ${change.property} by ${change.delta} ${change.unit}`,
     badge: "PROPOSED MODIFICATION",
     severity: "neutral",
   });
@@ -168,8 +166,9 @@ export function buildChangeImpactGraph(
   nodes.push({
     id: elemNodeId,
     type: "blueprintElement",
-    label: `Element ${change.elementId}`,
-    subtitle: `Property: ${change.property} (${change.unit})`,
+    label:
+      blueprint?.spatialMetadata?.elements.find((element) => element.elementId === change.elementId)?.label ??
+      change.elementId,
     badge: "TARGET ELEMENT",
     severity: "neutral",
   });
@@ -186,8 +185,7 @@ export function buildChangeImpactGraph(
     nodes.push({
       id: nodeKey,
       type: "finding",
-      label: `Finding ${resId}`,
-      subtitle: "No longer flagged by the simulation's fixed rules",
+      label: "No longer flagged by the simulation's fixed rules",
       badge: "RESOLVED",
       severity: "resolved",
     });
@@ -205,8 +203,7 @@ export function buildChangeImpactGraph(
     nodes.push({
       id: nodeKey,
       type: "finding",
-      label: newFinding.issue.length > 50 ? `${newFinding.issue.slice(0, 48)}…` : newFinding.issue,
-      subtitle: `Surfaced constraint: ${newFinding.clauseCitation}`,
+      label: newFinding.issue,
       badge: "NEW CONFLICT",
       severity: "surfaced",
     });
@@ -237,7 +234,7 @@ export function buildChangeImpactGraph(
 
   return {
     title: `Change Impact Graph — ${change.elementId} Modification`,
-    description: `Shows which saved sample findings the simulated change resolves and which new findings it adds.`,
+    description: `Shows which findings the simulated change resolves and which new ones it adds.`,
     nodes,
     edges,
   };

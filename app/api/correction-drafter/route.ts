@@ -8,19 +8,17 @@ import { getApplicationById } from "@/fixtures/reviewer-queue";
 import { FALLBACK_LETTERS } from "@/fixtures/fallback-letters";
 import { callLLM } from "@/lib/llm";
 import { CorrectionLetterDraftSchema } from "@/lib/schemas";
-import type { CorrectionLetterDraft, ComplianceFinding } from "@/lib/schemas";
+import type { CorrectionLetterDraft } from "@/lib/schemas";
 
 const SAMPLE_LETTER_LABEL = "SAMPLE LETTER. NOT AN OFFICIAL DOCUMENT.";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { applicationId, mode = "reviewer" } = body as {
-      applicationId: string;
-      mode?: "applicant" | "reviewer";
-    };
+    const body = await request.json().catch(() => null);
+    const applicationId: unknown = body?.applicationId;
+    const mode = body?.mode ?? "reviewer";
 
-    if (!applicationId) {
+    if (!applicationId || typeof applicationId !== "string") {
       return Response.json({ error: "applicationId is required" }, { status: 400 });
     }
 
@@ -106,55 +104,23 @@ Return ONLY valid JSON matching this exact schema:
 Return only the JSON object, no markdown, no explanation.`;
 }
 
-function generateGenericFallbackLetter(application: ReturnType<typeof getApplicationById>): string {
-  if (!application) return "Application not found.";
+function generateGenericFallbackLetter(application: NonNullable<ReturnType<typeof getApplicationById>>): string {
+  const items = application.findings.map((f, i) => `ITEM ${i + 1}: ${f.issue}\n${f.detail}`).join("\n\n");
+  const body = items
+    ? `The sample checks found these items to correct:\n\n${items}\n\nPlease resubmit drawings that address them.`
+    : "The sample checks found no issues, so this sample letter lists no corrections.\n\nThis is not a permit or an approval.";
 
-  const hasFindings = application.findings.length > 0;
+  return `PLAN REVIEW LETTER
 
-  if (!hasFindings) {
-    return `MUNICIPAL CORPORATION TOWN PLANNING & BUILDING SANCTION DEPARTMENT
-
-COMPLIANCE DETERMINATION & BUILDING SANCTION ORDER
-
-Permit Application No.: ${application.caseNumber}
-Project Address: ${application.projectAddress}
+Case Number: ${application.caseNumber}
 Applicant: ${application.applicantName}
-Date: September 12, 2026
+Address: ${application.projectAddress}
+Date: ${application.submittedDate}
 
-Dear ${application.applicantName.split(" ")[0]},
+Dear ${application.applicantName},
 
-Your ${application.projectType} application has been scrutinized by department examiners and verified to be in full compliance with the National Building Code of India (NBC 2016) and Municipal Building Bye-Laws. No corrections are required.
-
-Following human plans examiner verification, your building permit is approved for sanction issuance upon payment of applicable municipal fees.
+${body}
 
 Sincerely,
-Chief Building Official
-Department of Town Planning & Building Sanction`;
-  }
-
-  const itemsText = application.findings
-    .map((f, i) => `ITEM ${i + 1} — ${f.issue.toUpperCase()}\n${f.detail}`)
-    .join("\n\n");
-
-  return `MUNICIPAL CORPORATION TOWN PLANNING & BUILDING SANCTION DEPARTMENT
-Office of Plan Scrutiny & Building Sanction
-
-NOTICE OF PLAN SCRUTINY CORRECTION
-
-Permit Application No.: ${application.caseNumber}
-Project Address: ${application.projectAddress}
-Applicant: ${application.applicantName}
-Date of Notice: September 12, 2026
-
-Dear ${application.applicantName.split(" ")[0]},
-
-Your ${application.projectType} application has been scrutinized under NBC 2016. The following corrections are required:
-
-${itemsText}
-
-Please resubmit revised drawings addressing all items above within 30 days of this notice.
-
-Sincerely,
-Plan Scrutiny Examiner
-Department of Town Planning & Building Sanction`;
+Sample Reviewer`;
 }

@@ -2,7 +2,6 @@
 // Generalized beyond the original "move window east" hardcoded demo.
 //
 // Provider interface:
-//   - runMoveWindowEast()       — keeps the existing demo button working
 //   - runSimulatedChange()      — general method for any BlueprintChange
 //
 // Implementations:
@@ -15,8 +14,6 @@ import { getBlueprintById } from "@/fixtures/blueprints";
 import { FALLBACKS } from "@/fixtures/fallbacks";
 import type { ComplianceFinding, BlueprintChange, ComplianceResult } from "@/lib/schemas";
 import { ComplianceResultSchema } from "@/lib/schemas";
-import { retrieveRegulations, deriveTopics } from "@/lib/retriever";
-import { LEARNED_PATTERNS } from "@/fixtures/learned-patterns";
 import { calculateReadinessScore } from "@/app/components/ApprovalReadinessGauge";
 
 // ===== Result Type (unchanged shape from original, plus affectedClauseIds) =====
@@ -36,16 +33,17 @@ export type RippleEffectResult = {
 // ===== Provider Interface =====
 
 export interface RippleEffectSource {
-  /** General method: simulate any BlueprintChange against any blueprint. */
-  runSimulatedChange(blueprintId: string, change: BlueprintChange): Promise<RippleEffectResult>;
-
-  /** Legacy method: keeps the existing "Move window 300mm east" button working. */
-  runMoveWindowEast(blueprintId: string, offsetMm: number): Promise<RippleEffectResult>;
+  /** Simulates a change. `currentFindings` are the ones on screen; without them it uses the saved sample. */
+  runSimulatedChange(
+    blueprintId: string,
+    change: BlueprintChange,
+    currentFindings?: ComplianceFinding[]
+  ): Promise<RippleEffectResult>;
 }
 
 // ===== Helpers: apply a BlueprintChange to a cloned blueprint =====
 
-function convertDelta(delta: number, unit: "mm" | "in" | "ft", targetUnit: "in"): number {
+function convertDelta(delta: number, unit: "mm" | "in" | "ft"): number {
   if (unit === "in") return delta;
   if (unit === "mm") return delta / 25.4;
   if (unit === "ft") return delta * 12;
@@ -61,7 +59,7 @@ function convertDeltaToFt(delta: number, unit: "mm" | "in" | "ft"): number {
 
 function applyChange(blueprint: Blueprint, change: BlueprintChange): Blueprint {
   const clone: Blueprint = JSON.parse(JSON.stringify(blueprint));
-  const deltaIn = convertDelta(change.delta, change.unit, "in");
+  const deltaIn = convertDelta(change.delta, change.unit);
   const deltaFt = convertDeltaToFt(change.delta, change.unit);
 
   // Try to find the element across rooms
@@ -220,32 +218,41 @@ function evaluateBlueprint(blueprint: Blueprint): ComplianceFinding[] {
 
 // Every clause that evaluateEgress and evaluateSetbacks can emit. Findings on other clauses
 // (e.g. FE-109 smoke alarms) are never re-evaluated, so a change must not mark them resolved.
-const EVALUATED_CLAUSE_IDS = new Set(["FE-102", "FE-103", "SB-202", "SB-203", "SB-205"]);
+const EVALUATED_CLAUSE_IDS = new Set(["FE-102", "FE-103", "SB-202", "SB-203", "SB-205", "SB-208"]);
+
+/** Which window measurement a finding is about. "Sill height" counts as sill, so sill comes first. */
+const measureOf = ({ issue }: ComplianceFinding) =>
+  ["sill", "width", "height", "area"].find((measure) => issue.toLowerCase().includes(measure));
+
+/** AI findings don't say which element they are about, so for those the clause has to be enough. */
+function isSameProblem(checked: ComplianceFinding, original: ComplianceFinding): boolean {
+  // SB-208 is the waiver for a side setback that is slightly too small.
+  if (original.clauseId === "SB-208") return checked.clauseId === "SB-203" || checked.clauseId === "SB-205";
+  if (checked.clauseId !== original.clauseId) return false;
+  // One window clause covers several measurements, so compare those too when both findings name one.
+  const [a, b] = [measureOf(checked), measureOf(original)];
+  if (a && b && a !== b) return false;
+  return !original.elementId || checked.elementId === original.elementId;
+}
 
 /** Diff before and after finding sets to identify resolved + new findings. */
 function diffFindings(
   originalFindings: ComplianceFinding[],
-  reEvalFindings: ComplianceFinding[]
+  reEvalFindings: ComplianceFinding[],
+  failedBefore: ComplianceFinding[] = []
 ): { resolvedFindingIds: string[]; newFindings: ComplianceFinding[] } {
   const resolvedFindingIds: string[] = [];
 
-  // An original finding is resolved if its clause was re-evaluated and no re-eval finding covers the same clause + element
+  // An original finding is resolved if its clause was re-evaluated and nothing fails it any more
   for (const orig of originalFindings) {
     if (!EVALUATED_CLAUSE_IDS.has(orig.clauseId)) continue;
-    const stillFailing = reEvalFindings.some(
-      (nf) => nf.clauseId === orig.clauseId && nf.elementId === orig.elementId
-    );
-    if (!stillFailing) {
-      resolvedFindingIds.push(orig.id);
-    }
+    if (!reEvalFindings.some((nf) => isSameProblem(nf, orig))) resolvedFindingIds.push(orig.id);
   }
 
-  // A re-eval finding is new if no unresolved original covers the same clause + element
+  // A re-eval finding is new if the plan didn't already fail it and no unresolved original covers it
   const genuinelyNew = reEvalFindings
-    .filter((nf) => !originalFindings.some(
-      (orig) => orig.clauseId === nf.clauseId && orig.elementId === nf.elementId
-        && !resolvedFindingIds.includes(orig.id)
-    ))
+    .filter((nf) => !failedBefore.some((old) => old.id === nf.id))
+    .filter((nf) => !originalFindings.some((orig) => isSameProblem(nf, orig) && !resolvedFindingIds.includes(orig.id)))
     .map((f) => ({ ...f, isRippleEffect: true, rippleLabel: "Surfaced by recheck" }));
 
   return { resolvedFindingIds, newFindings: genuinelyNew };
@@ -266,16 +273,20 @@ function getAffectedClauseIds(change: BlueprintChange): string[] {
 // ===== MockRippleEffectSource =====
 
 export class MockRippleEffectSource implements RippleEffectSource {
-  async runSimulatedChange(blueprintId: string, change: BlueprintChange): Promise<RippleEffectResult> {
+  async runSimulatedChange(
+    blueprintId: string,
+    change: BlueprintChange,
+    currentFindings?: ComplianceFinding[]
+  ): Promise<RippleEffectResult> {
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
     const blueprint = getBlueprintById(blueprintId);
     if (!blueprint) throw new Error(`Blueprint '${blueprintId}' not found`);
 
-    const originalFindings = FALLBACKS[blueprintId]?.findings || [];
+    const originalFindings = currentFindings ?? FALLBACKS[blueprintId]?.findings ?? [];
     const modified = applyChange(blueprint, change);
     const reEvalFindings = evaluateBlueprint(modified);
-    const { resolvedFindingIds, newFindings } = diffFindings(originalFindings, reEvalFindings);
+    const { resolvedFindingIds, newFindings } = diffFindings(originalFindings, reEvalFindings, evaluateBlueprint(blueprint));
 
     const remaining = originalFindings.filter((f) => !resolvedFindingIds.includes(f.id));
     const allActive = [...remaining, ...newFindings];
@@ -287,7 +298,6 @@ export class MockRippleEffectSource implements RippleEffectSource {
     // For the "move window east" scenario, include windowPosition for the floor plan
     let windowPosition: RippleEffectResult["windowPosition"] = undefined;
     if (change.property === "position" && change.elementId === "W2") {
-      const deltaFt = convertDeltaToFt(change.delta, change.unit);
       windowPosition = {
         before: { x: 120, y: 160, distanceToBoundaryFt: blueprint.setbacks.side },
         after: { x: 175, y: 160, distanceToBoundaryFt: modified.setbacks.side },
@@ -303,15 +313,6 @@ export class MockRippleEffectSource implements RippleEffectSource {
       windowPosition,
     };
   }
-
-  async runMoveWindowEast(blueprintId: string, offsetMm: number): Promise<RippleEffectResult> {
-    return this.runSimulatedChange(blueprintId, {
-      elementId: "W2",
-      property: "position",
-      delta: offsetMm,
-      unit: "mm",
-    });
-  }
 }
 
 // ===== LiveRippleEffectSource =====
@@ -323,18 +324,18 @@ export class MockRippleEffectSource implements RippleEffectSource {
 // 5. Return RippleEffectResult
 
 export class LiveRippleEffectSource implements RippleEffectSource {
-  async runSimulatedChange(blueprintId: string, change: BlueprintChange): Promise<RippleEffectResult> {
+  async runSimulatedChange(
+    blueprintId: string,
+    change: BlueprintChange,
+    currentFindings?: ComplianceFinding[]
+  ): Promise<RippleEffectResult> {
     const blueprint = getBlueprintById(blueprintId);
     if (!blueprint) throw new Error(`Blueprint '${blueprintId}' not found`);
 
-    const originalFindings = FALLBACKS[blueprintId]?.findings || [];
+    const originalFindings = currentFindings ?? FALLBACKS[blueprintId]?.findings ?? [];
     const modified = applyChange(blueprint, change);
 
-    // Step 1: Re-run the Regulation Retriever on the modified blueprint
-    const topics = deriveTopics(modified);
-    const clauses = retrieveRegulations(topics);
-
-    // Step 2: Attempt the live compliance check via the API
+    // Attempt the live compliance check via the API
     //         Uses the same Zod-validate → retry → fallback pattern as lib/llm.ts
     let liveResult: ComplianceResult | null = null;
     try {
@@ -354,7 +355,7 @@ export class LiveRippleEffectSource implements RippleEffectSource {
       console.warn("[LiveRippleEffectSource] Live compliance check failed, falling back to mock.");
     }
 
-    // Step 3: If live check succeeded, diff the live findings against originals
+    // If live check succeeded, diff the live findings against originals
     if (liveResult) {
       const { resolvedFindingIds, newFindings } = diffFindings(originalFindings, liveResult.findings);
       const remaining = originalFindings.filter((f) => !resolvedFindingIds.includes(f.id));
@@ -374,16 +375,7 @@ export class LiveRippleEffectSource implements RippleEffectSource {
     // Fallback to mock result (Zod-validate → retry → fallback pattern)
     console.log("[LiveRippleEffectSource] Using mock fallback for this interaction.");
     const mock = new MockRippleEffectSource();
-    return mock.runSimulatedChange(blueprintId, change);
-  }
-
-  async runMoveWindowEast(blueprintId: string, offsetMm: number): Promise<RippleEffectResult> {
-    return this.runSimulatedChange(blueprintId, {
-      elementId: "W2",
-      property: "position",
-      delta: offsetMm,
-      unit: "mm",
-    });
+    return mock.runSimulatedChange(blueprintId, change, currentFindings);
   }
 }
 

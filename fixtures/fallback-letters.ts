@@ -163,7 +163,7 @@ Department of Town Planning & Building Sanction`,
 
   "qa-007": `MUNICIPAL CORPORATION TOWN PLANNING & BUILDING SANCTION DEPARTMENT
 
-COMPLIANCE DETERMINATION & BUILDING SANCTION ORDER
+PLAN REVIEW LETTER
 
 Building Permit Application No.: BPR-2026-0438
 Project Address: 234 Pine Street
@@ -173,16 +173,16 @@ Plan Examiner: H. Kowalski, Chief Building Official
 
 Dear Ms. Anderson,
 
-Your residential addition application has been scrutinized by town planning examiners and determined to be in full compliance with the National Building Code of India (NBC 2016) and Municipal Building Bye-Laws. No corrections are required.
+The sample checks found no issues in your application, so this sample letter lists no corrections.
 
-Following reviewer verification, your building permit is approved for sanction issuance upon payment of statutory development fees.
+This is not a permit or an approval.
 
 H. Kowalski, Chief Building Official
 Department of Town Planning & Building Sanction`,
 
   "qa-008": `MUNICIPAL CORPORATION TOWN PLANNING & BUILDING SANCTION DEPARTMENT
 
-COMPLIANCE DETERMINATION & BUILDING SANCTION ORDER
+PLAN REVIEW LETTER
 
 Building Permit Application No.: BPR-2026-0442
 Project Address: 956 Chestnut Boulevard
@@ -192,14 +192,16 @@ Plan Examiner: M. Okonkwo, Assistant Town Planner
 
 Dear Mr. Wilson,
 
-Your rear addition application has been scrutinized and verified in full compliance with NBC 2016 Part 3 (Development Control) and Part 4 (Fire and Life Safety). No objections or corrections required. Sanction approved pending fee clearance.
+The sample checks found no issues in your application, so this sample letter lists no corrections.
+
+This is not a permit or an approval.
 
 M. Okonkwo, Assistant Town Planner
 Department of Town Planning & Building Sanction`,
 
   "qa-009": `MUNICIPAL CORPORATION TOWN PLANNING & BUILDING SANCTION DEPARTMENT
 
-COMPLIANCE DETERMINATION & BUILDING SANCTION ORDER
+PLAN REVIEW LETTER
 
 Building Permit Application No.: BPR-2026-0445
 Project Address: 1842 Ferndale Drive
@@ -209,7 +211,9 @@ Plan Examiner: T. Reardon, Executive Engineer
 
 Dear Ms. Rodriguez,
 
-Your home office addition has been reviewed and verified by town planning staff. All NBC 2016 requirements are satisfied. The building sanction is approved for issuance by the undersigned reviewer.
+The sample checks found no issues in your application, so this sample letter lists no corrections.
+
+This is not a permit or an approval.
 
 T. Reardon, Executive Engineer
 Department of Town Planning & Building Sanction`,

@@ -3,7 +3,6 @@
 // Surfaces conflicts as "Regulation Conflict — Flagged for Human Review" rather than blocking/advisory.
 
 import type { Blueprint } from "@/fixtures/blueprints";
-import { REGULATIONS } from "@/fixtures/regulations";
 
 export interface RegulationConflict {
   id: string;

@@ -2,58 +2,39 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Two rooms with the same daylight: pale plaster, and a basement wall after dark. */
 :root {
-  --background: #f7f4eb;
-  --foreground: #24211d;
-  --card: #fcfaf6;
-  --card-border: #e6dfd1;
-  --blocking: #dc2626;
-  --blocking-bg: #fdf1f0;
-  --blocking-border: #f9cdca;
-  --advisory: #d97706;
-  --advisory-bg: #fef7ea;
-  --advisory-border: #fde0b6;
-  --success: #059669;
-  --success-bg: #ebf7f3;
-  --accent: #1d4ed8;
-  --accent-light: #eef2ff;
-  --muted: #6d665c;
-  --municipal-blue: #162b44;
-  --paper-white: #f7f4eb;
-  --signature-ink: #1d4ed8;
-  --slate-text: #38332c;
-  --beige-50: #faf8f4;
-  --beige-100: #f4efe6;
-  --beige-200: #eae2d3;
-  --beige-300: #ddd4c2;
-  --beige-muted: #82786b;
+  --background: #dbd7d0;
+  --foreground: #1c1915;
+  --card: #e5e2dc;
+  --card-border: #bfb8ad;
+  --muted: #595248;
+  --accent: #744708;
+  --accent-ink: #ffffff;
+  --alert: #97290f;
+  --daylight: #f4c56d;
+  --daylight-ink: #1c1610;
+  --beige-50: #e0dcd5;
+  --beige-100: #d3cec5;
+  --beige-200: #c9c3b9;
+  --beige-300: #aea698;
+  --beige-muted: #746b5e;
 }
 
 .dark {
-  --background: #090d16;
-  --foreground: #f1f5f9;
-  --card: #0f172a;
-  --card-border: #1e293b;
-  --blocking: #ef4444;
-  --blocking-bg: #450a0a;
-  --blocking-border: #7f1d1d;
-  --advisory: #f59e0b;
-  --advisory-bg: #451a03;
-  --advisory-border: #78350f;
-  --success: #10b981;
-  --success-bg: #064e3b;
-  --accent: #3b82f6;
-  --accent-light: #1e293b;
-  --muted: #94a3b8;
-  --municipal-blue: #93c5fd;
-  --paper-white: #0f172a;
-  --signature-ink: #60a5fa;
-  --slate-text: #cbd5e1;
-  --beige-50: #1e293b;
-  --beige-100: #1e293b;
-  --beige-200: #334155;
-  --beige-300: #475569;
-  --beige-muted: #94a3b8;
+  --background: #1d1a17;
+  --foreground: #f1eadd;
+  --card: #26221e;
+  --card-border: #423b33;
+  --muted: #b8ae9e;
+  --accent: #f0bd66;
+  --accent-ink: #1c1610;
+  --alert: #ff9d7c;
+  --beige-50: #211e1a;
+  --beige-100: #322d27;
+  --beige-200: #151310;
+  --beige-300: #5a5147;
+  --beige-muted: #9b9080;
 }
 
 @theme inline {
@@ -61,52 +42,93 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-border: var(--card-border);
-  --color-blocking: var(--blocking);
-  --color-blocking-bg: var(--blocking-bg);
-  --color-blocking-border: var(--blocking-border);
-  --color-advisory: var(--advisory);
-  --color-advisory-bg: var(--advisory-bg);
-  --color-advisory-border: var(--advisory-border);
-  --color-success: var(--success);
-  --color-success-bg: var(--success-bg);
-  --color-accent: var(--accent);
-  --color-accent-light: var(--accent-light);
   --color-muted: var(--muted);
-  --color-municipal-blue: var(--municipal-blue);
-  --color-paper-white: var(--paper-white);
-  --color-signature-ink: var(--signature-ink);
-  --color-slate-text: var(--slate-text);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-alert: var(--alert);
+  --color-daylight: var(--daylight);
+  --color-daylight-ink: var(--daylight-ink);
   --color-beige-50: var(--beige-50);
   --color-beige-100: var(--beige-100);
   --color-beige-200: var(--beige-200);
   --color-beige-300: var(--beige-300);
   --color-beige-muted: var(--beige-muted);
-  --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-archivo), system-ui, sans-serif;
+
+  /* Nothing on the site is smaller than 14px, and nothing is rounded: openings have corners. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+}
+
+/* A still of the landing page window, shown until it is drawn and on devices that can't draw it. */
+.escape-window {
+  background: #1d1a17 url("/images/escape-window.webp") right top / auto 100% no-repeat;
+}
+
+@media (max-aspect-ratio: 9/10) {
+  .escape-window {
+    background-image: url("/images/escape-window-tall.webp");
+  }
+}
+
+/* The upload area is an opening in the same thick wall, rendered with the same sun. It runs off the right edge. */
+.daylit-opening {
+  border-style: solid;
+  border-width: 12px 0 14px 44px;
+  border-image: url("/images/opening-frame.webp") 40 0 40 178 stretch;
+  background: #ffffff url("/images/opening-sky.webp") center bottom / cover no-repeat;
+  background-blend-mode: multiply;
+  color: var(--daylight-ink);
+  transition: background-color 0.4s ease;
+}
+.daylit-opening:hover,
+.daylit-opening.is-lit {
+  background-color: #fbe3ae;
+}
+
+@media (min-width: 64rem) {
+  .daylit-opening {
+    border-width: 20px 0 20px 89px;
+  }
 }
 
 body {
   font-family: var(--font-sans);
   background: var(--background);
   color: var(--foreground);
-  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Custom scrollbar in dark mode */
-.dark ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
-.dark ::-webkit-scrollbar-track {
-  background: #090d16;
+::selection {
+  background: var(--daylight);
+  color: var(--daylight-ink);
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+:where(a, button, select, summary, textarea, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+.dark {
+  color-scheme: dark;
+}
+
+/* The triangle hangs in the margin, so a title that wraps stays aligned. */
+summary {
+  margin-inline-start: 1.2em;
+  padding-block: 0.5rem;
+  cursor: pointer;
+  list-style-position: outside;
 }

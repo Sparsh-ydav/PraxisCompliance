@@ -133,7 +133,7 @@ export const REMEDIATION_OPTIONS: Record<string, RemediationOption[]> = {
     {
       id: "rem-re-a",
       title: "File for Planning Authority Variance (Encroachment > 150 mm / 6 Inches)",
-      description: "Since moving the window reduced side open space to 1.52 m / 5.0 ft (300 mm / 12-inch encroachment), file for a formal Planning Authority variance under NBC 2016 Part 3 Cl 8.2.3.",
+      description: "The move leaves less side open space than the 1.8 m (6 ft) minimum, by more than the 150 mm waiver limit. File for a formal Planning Authority variance under NBC 2016 Part 3 Cl 8.2.3.",
       tradeoff: "Requires Municipal Standing Committee review and 30-45 day scrutiny cycle; uncertain outcome without demonstrable site hardship.",
       costEstimate: "₹15,000 committee scrutiny fee",
       impactLevel: "high",
@@ -141,15 +141,47 @@ export const REMEDIATION_OPTIONS: Record<string, RemediationOption[]> = {
     },
     {
       id: "rem-re-b",
-      title: "Fine-tune Window Translation to +150mm (Within 150 mm / 6\" Waiver Threshold)",
-      description: "Recalibrate the window movement eastward to only 150mm rather than 300mm, keeping side open space at 1.68 m / 5.5 ft (150 mm / 6-inch encroachment).",
+      title: "Move the Window Less Far",
+      description: "Move the window only as far as keeps the side open space at 1.68 m / 5.5 ft or more, which is within the 150 mm waiver limit.",
       tradeoff: "Within the 150 mm limit for an administrative waiver under NBC 2016 Part 2 Cl 12.5 / Part 3 Cl 8.4.3. Moving the window does not change its size or sill height, so those findings remain.",
       costEstimate: "₹0 (Simulation optimization)",
       impactLevel: "low",
       approvalLikelihood: "Needs an administrative waiver",
     },
   ],
+
+  // Exact checks from lib/measurement-checks.ts
+  "check-exit-door": [
+    {
+      id: "rem-check-door",
+      title: "Fit a Wider Exit Door",
+      description: "Enlarge the doorway so its clear width is at least 1000 mm (39.4 inches).",
+      tradeoff: "The wall opening and the lintel above it also need to be wider.",
+      impactLevel: "medium",
+    },
+  ],
+  "check-hallway": [
+    {
+      id: "rem-check-hallway",
+      title: "Widen the Hallway",
+      description: "Move a hallway wall so the clear width is at least 1000 mm (39.4 inches) all the way along.",
+      tradeoff: "Takes some floor area from the rooms beside it. Moving a load-bearing wall needs structural work.",
+      impactLevel: "medium",
+    },
+  ],
+  "check-rear-setback": [
+    {
+      id: "rem-check-rear",
+      title: "Ask a Reviewer About the Existing Setback",
+      description: "If the work does not extend the building, ask whether the existing rear setback can stay.",
+      tradeoff: "The sample clauses do not say how existing buildings are treated, so a person has to decide.",
+      impactLevel: "low",
+    },
+  ],
 };
+
+// The exact window height check is the same problem as the saved height finding.
+REMEDIATION_OPTIONS["check-window-height-W2"] = REMEDIATION_OPTIONS["f-b-002"];
 
 export function getRemediationOptions(findingId: string, clauseId?: string): RemediationOption[] {
   if (REMEDIATION_OPTIONS[findingId]) {

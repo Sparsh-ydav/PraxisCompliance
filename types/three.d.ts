@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- these stand-in types are loose on purpose */
 // Ambient declaration for the `three` package.
 //
 // `@types/three` is not installable in the offline sandbox, so we declare the

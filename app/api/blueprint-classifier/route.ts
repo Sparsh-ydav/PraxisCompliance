@@ -1,5 +1,5 @@
 // Blueprint Classifier API route
-// Analyzes uploaded files to classify project type, scope, and key characteristics
+// Guesses the project type from an uploaded file's name, type and size. It never receives the drawing.
 // ONLY classifies files from a known allowlist — rejects unrecognized files to prevent hallucination
 
 import type { NextRequest } from "next/server";
@@ -40,6 +40,12 @@ const RECOGNIZED_BLUEPRINT_PATTERNS = [
   "demo-",
 ];
 
+const FileDetailsSchema = z.object({
+  name: z.string().min(1).max(255),
+  type: z.string().max(255),
+  size: z.number().min(0),
+});
+
 const CONFIDENCE_THRESHOLD = 0.5; // Minimum confidence to show results
 
 interface ClassificationResponse {
@@ -50,15 +56,13 @@ interface ClassificationResponse {
 
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const file = formData.get("file") as File;
-
-    if (!file) {
-      return Response.json({ error: "No file provided" }, { status: 400 });
+    const parsed = FileDetailsSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return Response.json({ error: "File name, type and size are required" }, { status: 400 });
     }
 
-    const fileName = file.name.toLowerCase();
-    const fileType = file.type;
+    const { type: fileType, size: fileSize } = parsed.data;
+    const fileName = parsed.data.name.toLowerCase();
 
     // Check if file matches our recognized pattern allowlist
     const isRecognized = RECOGNIZED_BLUEPRINT_PATTERNS.some((pattern) =>
@@ -73,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
 
     // File is recognized — proceed with classification
-    const prompt = buildClassificationPrompt(fileName, fileType, file.size);
+    const prompt = buildClassificationPrompt(fileName, fileType, fileSize);
 
     const { result, usedFallback } = await callLLM<BlueprintClassification>({
       prompt,

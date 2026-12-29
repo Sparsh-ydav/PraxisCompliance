@@ -28,6 +28,8 @@ export const ComplianceFindingSchema = z.object({
   isRippleEffect: z.boolean().optional(),
   rippleLabel: z.string().optional(),
   resolved: z.boolean().optional(),
+  isProblem: z.boolean().optional(),      // false when the AI itself says the rule is met; such findings are dropped
+  checkedInCode: z.boolean().optional(),  // found by lib/measurement-checks.ts, not by the AI
 });
 
 export type ComplianceFinding = z.infer<typeof ComplianceFindingSchema>;
@@ -42,6 +44,17 @@ export const ComplianceResultSchema = z.object({
 });
 
 export type ComplianceResult = z.infer<typeof ComplianceResultSchema>;
+
+// What Gemini must return: the same result without the fields the app fills in itself,
+// so the AI can't mark a finding as resolved, as a simulation result or as an exact check.
+export const ComplianceAIResultSchema = ComplianceResultSchema.extend({
+  findings: z.array(
+    ComplianceFindingSchema.omit({ elementId: true, isRippleEffect: true, rippleLabel: true, resolved: true, checkedInCode: true }).extend({
+      evidence: z.string(),
+      isProblem: z.boolean(),
+    })
+  ),
+});
 
 // --- Action Plan Item (output of the Correction Drafter — applicant mode) ---
 export const ActionPlanItemSchema = z.object({

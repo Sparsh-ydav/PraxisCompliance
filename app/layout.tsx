@@ -1,25 +1,19 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 
-const sansFont = Plus_Jakarta_Sans({
+// One typeface for everything. Its width axis lets the number on the landing page widen with the window.
+const archivo = Archivo({
   subsets: ["latin"],
-  variable: "--font-sans",
-  weight: ["300", "400", "500", "600", "700", "800"],
-  display: "swap",
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500", "600", "700"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "PraxisCompliance — Smart Permit Compliance",
+  title: "PraxisCompliance",
   description:
-    "Student prototype that checks sample blueprints against sample NBC 2016 clauses, using sample data only.",
+    "Student prototype that maps the floor plans you upload and checks sample blueprints against sample NBC 2016 clauses.",
 };
 
 export default function RootLayout({
@@ -31,7 +25,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`h-full antialiased ${sansFont.variable} ${monoFont.variable}`}
+      className={`h-full antialiased ${archivo.variable}`}
     >
       <head>
         <script
