@@ -5,9 +5,8 @@
 export const VERTEX = `#version 300 es
 in vec2 a; void main() { gl_Position = vec4(a, 0, 1); }`;
 
-/** The opening's fixed right side, its sill and its top, in inches. Same numbers as in the shader. */
+/** The opening's fixed right side and top, in inches. Same numbers as in the shader. */
 export const RIGHT_JAMB = 24;
-export const SILL = 50;
 export const HEAD = 72;
 
 export const FRAGMENT = `#version 300 es
@@ -15,10 +14,11 @@ precision highp float;
 out vec4 o;
 uniform vec2 r;        // canvas size in pixels
 uniform float W;       // clear width of the window, inches
+uniform float SILL;    // height of its sill above the floor, inches
 uniform vec4 view;     // wall point at the canvas centre (x, y), inches of wall per canvas height, eye x
 uniform float quality; // samples per pixel side
 
-const float SILL = 50.0, HEAD = 72.0, RIGHT = 24.0; // inches above the floor; the right jamb stays put
+const float HEAD = 72.0, RIGHT = 24.0; // inches above the floor; the right jamb stays put
 const float DEPTH = 10.0, FRAME_Z = 5.4, FRAME = 1.15, EYE_Y = 57.0, EYE_Z = 46.0;
 const float WELL_Z = 46.0, GRADE = 66.5;
 const vec3 L = vec3(0.4657, 0.6334, 0.6184); // towards the sun
@@ -110,7 +110,7 @@ vec3 scene(vec2 p) {
   vec3 eye = vec3(view.w, EYE_Y, -EYE_Z);
   vec3 onWall = vec3(view.xy + p * view.z, 0.0);
   vec3 rd = normalize(onWall - eye);
-  float left = RIGHT - W, open = W / 20.0;
+  float left = RIGHT - W, open = W * (HEAD - SILL) / 440.0;
   open /= 1.0 + 1.15 * max(open - 0.8, 0.0); // the eye adapts, which also keeps the words on the wall readable
   vec3 c;
 
@@ -189,22 +189,25 @@ vec3 scene(vec2 p) {
       c = mix(c, vec3(0.85, 0.74, 0.58), dirt);
     }
 
-    // The brass pull on the moving side of the frame, with its shadow on the steel behind.
-    vec2 grip = vec2(left + FRAME * 0.55, 58.2);
-    vec2 sh = f.xy - grip - vec2(-0.32, -0.55); sh.y -= clamp(sh.y, -2.6, 2.6);
+    // The brass pulls on the two sides that move, each with its shadow on the steel behind.
+    for (int k = 0; k < 2; k++) {
+    vec2 grip = k == 0 ? vec2(left + FRAME * 0.55, 58.2) : vec2(mid.x, SILL + FRAME * 0.55);
+    vec2 reach = k == 0 ? vec2(0.0, 2.6) : vec2(2.6, 0.0);
+    vec2 sh = f.xy - grip - vec2(-0.32, -0.55); sh -= clamp(sh, -reach, reach);
     if (onFrame) c *= 1.0 - 0.6 * smoothstep(0.62, 0.22, length(sh));
     float tb = (FRAME_Z - 1.2 - eye.z) / rd.z; vec3 b = eye + rd * tb;
-    vec2 bp = b.xy - grip; bp.y -= clamp(bp.y, -2.6, 2.6);
+    vec2 bp = b.xy - grip; bp -= clamp(bp, -reach, reach);
     const float R = 0.40; float br = length(bp);
     if (br < R && tb < min(tx, ty)) {
       vec3 n = normalize(vec3(bp / R, -sqrt(max(1.0 - br * br / (R * R), 0.0)) - 0.02));
-      vec3 brass = vec3(0.93, 0.60, 0.22) * (0.88 + 0.24 * noise(vec2(b.x * 46.0, b.y * 2.5)));
+      vec3 brass = vec3(0.93, 0.60, 0.22) * (0.88 + 0.24 * noise(k == 0 ? vec2(b.x * 46.0, b.y * 2.5) : vec2(b.x * 2.5, b.y * 46.0)));
       vec3 m = reflect(rd, n);
       float window = smoothstep(0.05, 0.75, dot(m, normalize(vec3(0.75, 0.25, 0.55))));
       float room = 0.15 + 0.15 * smoothstep(-0.55, 0.65, n.x) + 0.05 * smoothstep(64.0, 54.0, b.y);
       c = brass * (room + 1.35 * window * window) + SUN * brass * 0.20 * pow(max(dot(n, L), 0.0), 0.8) * sunAt(b);
       c += vec3(1.0, 0.84, 0.55) * pow(max(dot(m, normalize(vec3(0.62, 0.45, 0.30))), 0.0), 40.0) * 1.5;
       c *= 0.55 + 0.45 * smoothstep(R, R * 0.86, br);
+    }
     }
   }
   return c;
@@ -230,11 +233,11 @@ void main() {
     c += scene((gl_FragCoord.xy + (vec2(i, j) + 0.5) / float(n) - 0.5 - 0.5 * r) / r.y);
   c /= float(n * n);
   vec2 p = (gl_FragCoord.xy - 0.5 * r) / r.y;
-  c += shaft(p, hash(gl_FragCoord.xy)) * 0.44 / (1.0 + 1.1 * max(W / 20.0 - 0.8, 0.0));
+  c += shaft(p, hash(gl_FragCoord.xy)) * 0.44 / (1.0 + 1.1 * max(W * (HEAD - SILL) / 440.0 - 0.8, 0.0));
 
   // Bright daylight spreads a little in the eye.
   vec2 q = view.xy + p * view.z; float left = RIGHT - W;
-  vec2 d = max(abs(q - vec2((left + RIGHT) * 0.5, 63.0)) - vec2(W * 0.5, 7.0), 0.0);
+  vec2 d = max(abs(q - vec2(left + RIGHT, SILL + HEAD) * 0.5) - vec2(W, HEAD - SILL) * 0.5 + 2.0, 0.0);
   c += vec3(1.0, 0.86, 0.66) * 0.040 * exp(-length(d) * 0.16);
 
   c = max(c, 0.0);

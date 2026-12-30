@@ -68,7 +68,7 @@ Each successful check of a sample blueprint is saved for about 24 hours and reus
 The AI tends to miss some measurements, so code checks four of them on every run: escape window height, exit door width, hallway width and rear setback. These findings are marked "Exact check, not AI" and are also added to saved sample results. For these four, the exact check always decides: the AI's own findings about them are dropped. The rules are in `lib/measurement-checks.ts`.
 
 ### Design
-The landing page is window W2 of sample Blueprint B: 16 inches wide, in a basement wall, when the sample code needs 20. Drag it wider and daylight comes in. It is drawn in the browser (`app/components/escape-window/`), with a still picture for devices without WebGL2. The same daylight marks the upload area and whatever is selected on a drawing. Colours, type and spacing rules are in `app/globals.css`.
+The landing page is window W2 of sample Blueprint B: 16 inches wide, in a basement wall, when the sample code needs 20. Drag it wider and pull its sill down until someone could climb out, and daylight comes in. Below it are three small pieces to try: a plan that lights up, a window that slides towards the property line, and a letter that writes itself (`app/components/landing/`). It is drawn in the browser (`app/components/escape-window/`), with a still picture for devices without WebGL2. The same daylight marks the upload area and whatever is selected on a drawing. Colours, type and spacing rules are in `app/globals.css`.
 
 ### Demo Workflows
 - **Plans**: Access `/app` to map your own floor plan, check a sample blueprint, or move the window on Blueprint B.
